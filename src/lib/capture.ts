@@ -79,6 +79,11 @@ export async function cropCapture(
   return cropInBrowser(capture, rect);
 }
 
+/** Shows the overlay window once its screenshot has loaded. */
+export async function revealOverlay(): Promise<void> {
+  if (isTauri) await invoke("show_overlay");
+}
+
 export async function closeOverlay(): Promise<void> {
   if (isTauri) await invoke("hide_overlay");
 }

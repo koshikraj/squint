@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import {
   closeOverlay,
   cropCapture,
+  revealOverlay,
   watchCaptures,
   type Capture,
   type Crop,
@@ -131,7 +132,13 @@ export function Overlay() {
       onPointerUp={onPointerUp}
     >
       {capture && (
-        <img className="overlay-shot" src={capture.src} alt="" draggable={false} />
+        <img
+          className="overlay-shot"
+          src={capture.src}
+          alt=""
+          draggable={false}
+          onLoad={() => void revealOverlay()}
+        />
       )}
 
       {active ? (
