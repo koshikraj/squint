@@ -51,6 +51,33 @@
   color: var(--ink);
 }
 
+.settings-banner {
+  margin: 0 0 var(--s4);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-soft);
+  background: var(--pop-tint);
+  border-left: 4px solid var(--pop);
+}
+
+.capture-ok {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.capture-ok::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--mint);
+}
+
+.capture-foreign {
+  margin-top: var(--s3);
+  font-size: var(--text-label);
+}
+
 .settings-message {
   margin: var(--s3) 0 0;
   font-size: var(--text-label);

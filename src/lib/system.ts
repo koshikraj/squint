@@ -1,5 +1,35 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { isTauri } from "./platform";
+
+export type CapturePermission = {
+  state: "granted" | "denied" | "unset" | "unknown";
+  /** The app id the desktop's screenshot service sees Squint as. */
+  appId: string | null;
+};
+
+const PREVIEW_PERMISSION: CapturePermission = { state: "unset", appId: "dev.squint.app" };
+
+export async function capturePermission(): Promise<CapturePermission> {
+  if (!isTauri) return PREVIEW_PERMISSION;
+  return invoke<CapturePermission>("capture_permission");
+}
+
+/** Triggers the desktop's one-time "Allow screenshots" dialog. */
+export async function requestCapturePermission(): Promise<CapturePermission> {
+  if (!isTauri) {
+    PREVIEW_PERMISSION.state = "granted";
+    return PREVIEW_PERMISSION;
+  }
+  return invoke<CapturePermission>("request_capture_permission");
+}
+
+/** Calls `onError` when a hotkey capture fails. Returns a function that stops listening. */
+export function watchCaptureErrors(onError: (message: string) => void): () => void {
+  if (!isTauri) return () => {};
+  const off = listen<string>("capture:error", (e) => onError(e.payload));
+  return () => void off.then((f) => f());
+}
 
 /** Whether `command` can be found on PATH (the login shell's PATH). */
 export async function commandExists(command: string): Promise<boolean> {

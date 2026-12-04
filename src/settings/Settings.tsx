@@ -1,7 +1,16 @@
 import { useEffect, useState } from "react";
 import { PRESET_AGENTS } from "../agents/presets";
 import type { AgentConfig } from "../agents/types";
-import { commandExists, installShortcut, shortcutState, type ShortcutState } from "../lib/system";
+import {
+  capturePermission,
+  commandExists,
+  installShortcut,
+  requestCapturePermission,
+  shortcutState,
+  watchCaptureErrors,
+  type CapturePermission,
+  type ShortcutState,
+} from "../lib/system";
 import { Squint } from "../mascot/Squint";
 import { CloseIcon } from "../ui/icons";
 import { formatCommandLine, parseCommandLine } from "./commandLine";
@@ -37,6 +46,8 @@ export function Settings() {
           <p>Ask your local agents about anything on your screen.</p>
         </div>
       </header>
+
+      <CaptureSection />
 
       <section className="settings-section" aria-labelledby="agents-title">
         <h2 id="agents-title">Agents</h2>
@@ -276,6 +287,77 @@ function ShortcutSection() {
         </div>
       )}
       {message && <p className="settings-message">{message}</p>}
+    </section>
+  );
+}
+
+function CaptureSection() {
+  const [permission, setPermission] = useState<CapturePermission | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+
+  const refresh = () =>
+    capturePermission()
+      .then(setPermission)
+      .catch((err) => setError(String(err)));
+
+  useEffect(() => {
+    void refresh();
+    return watchCaptureErrors((message) => {
+      setError(message);
+      void refresh();
+    });
+  }, []);
+
+  const allow = async () => {
+    setAsking(true);
+    setError(null);
+    try {
+      setPermission(await requestCapturePermission());
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setAsking(false);
+    }
+  };
+
+  const granted = permission?.state === "granted";
+  const foreignId =
+    permission?.appId && permission.appId !== "dev.squint.app" ? permission.appId : null;
+
+  return (
+    <section className="settings-section" aria-labelledby="capture-title">
+      <h2 id="capture-title">Screen capture</h2>
+      {error && (
+        <p className="settings-banner" role="alert">
+          {error}
+        </p>
+      )}
+      {granted ? (
+        <p className="settings-note capture-ok">Squint can take screenshots.</p>
+      ) : (
+        <>
+          <p className="settings-note">
+            GNOME asks once before Squint can take screenshots. Choose Allow in the dialog that
+            opens.
+          </p>
+          <button
+            type="button"
+            className="pill-button"
+            data-tone="primary"
+            onClick={allow}
+            disabled={asking}
+          >
+            {asking ? "Waiting for GNOME" : "Allow screen capture"}
+          </button>
+        </>
+      )}
+      {foreignId && (
+        <p className="settings-note capture-foreign">
+          Squint is running inside {foreignId}, so GNOME treats screenshots as coming from that
+          app. Start Squint from its own launcher to give it its own permission.
+        </p>
+      )}
     </section>
   );
 }
