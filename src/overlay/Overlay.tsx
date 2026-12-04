@@ -48,7 +48,12 @@ export function Overlay() {
     agents.find((a) => a.id === (agentId ?? settings.defaultAgentId)) ?? agents[0];
   const chat = useAgentChat({ agent, crop, driver: isTauri ? acpDriver : mockDriver });
 
+  // Bumped whenever a selection, capture or the overlay itself goes away, so a
+  // crop that finishes late can't replace a newer one or start a hidden chat.
+  const selectionGen = useRef(0);
+
   const reset = useCallback(() => {
+    selectionGen.current++;
     setDrag(null);
     setSelection(null);
     setCrop(null);
@@ -89,6 +94,7 @@ export function Overlay() {
     if (e.button !== 0 || !capture) return;
     if ((e.target as HTMLElement).closest("[data-no-select]")) return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    selectionGen.current++;
     setSelection(null);
     setCrop(null);
     setDrag({ start: toPoint(e), current: toPoint(e) });
@@ -105,19 +111,19 @@ export function Overlay() {
     setDrag(null);
     if (!isUsableSelection(rect)) return;
     setSelection(rect);
+    const gen = selectionGen.current;
     const sx = capture.width / rootRef.current.clientWidth;
     const sy = capture.height / rootRef.current.clientHeight;
     try {
-      setCrop(
-        await cropCapture(capture, {
-          x: Math.round(rect.x * sx),
-          y: Math.round(rect.y * sy),
-          width: Math.round(rect.w * sx),
-          height: Math.round(rect.h * sy),
-        }),
-      );
+      const result = await cropCapture(capture, {
+        x: Math.round(rect.x * sx),
+        y: Math.round(rect.y * sy),
+        width: Math.round(rect.w * sx),
+        height: Math.round(rect.h * sy),
+      });
+      if (gen === selectionGen.current) setCrop(result);
     } catch (err) {
-      setError(`Couldn't save the selection. ${String(err)}`);
+      if (gen === selectionGen.current) setError(`Couldn't save the selection. ${String(err)}`);
     }
   };
 
