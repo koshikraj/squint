@@ -84,6 +84,10 @@ pub fn run() {
         .manage(Agents::default())
         .setup(|app| {
             tray::create(app.handle())?;
+            #[cfg(target_os = "linux")]
+            if let Some(registry) = capture::gst_registry(app.handle()) {
+                screencast::warm_up(registry);
+            }
             let args: Vec<String> = std::env::args().collect();
             handle_args(app.handle(), &args, false);
             Ok(())

@@ -68,7 +68,7 @@ pub async fn take(app: &AppHandle) -> Result<Capture, String> {
     let dir = root.join(&id);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let dest = dir.join("screen.png");
-    grab_screen(&dest).await?;
+    grab_screen(app, &dest).await?;
     let (width, height) =
         image::image_dimensions(&dest).map_err(|e| format!("Couldn't read the screenshot: {e}"))?;
     Ok(Capture {
@@ -100,8 +100,32 @@ fn prune(root: &Path) {
 pub const NOT_ALLOWED: &str =
     "Squint isn't allowed to take screenshots yet. Choose Allow screen capture in Squint's settings.";
 
+/// Where the screen-share restore token lives between captures.
+fn token_file(app: &AppHandle) -> Option<PathBuf> {
+    Some(app.path().app_config_dir().ok()?.join("screencast-token"))
+}
+
+/// Squint's own GStreamer plugin cache (see `screencast::grab_frame`).
+pub fn gst_registry(app: &AppHandle) -> Option<PathBuf> {
+    Some(app.path().app_cache_dir().ok()?.join("gstreamer-registry.bin"))
+}
+
+/// Captures the whole screen: silently through screen sharing when possible,
+/// otherwise through the Screenshot portal (which flashes and plays a sound).
 #[cfg(target_os = "linux")]
-async fn grab_screen(dest: &Path) -> Result<(), String> {
+async fn grab_screen(app: &AppHandle, dest: &Path) -> Result<(), String> {
+    if let (Some(token), Some(registry)) = (token_file(app), gst_registry(app)) {
+        match crate::screencast::grab_frame(dest, &token, &registry).await {
+            Ok(()) => return Ok(()),
+            Err(e) if e == crate::screencast::CANCELLED => return Err(e),
+            Err(e) => eprintln!("squint: silent capture failed, using a screenshot instead: {e}"),
+        }
+    }
+    screenshot_portal(dest).await
+}
+
+#[cfg(target_os = "linux")]
+async fn screenshot_portal(dest: &Path) -> Result<(), String> {
     use ashpd::desktop::{screenshot::Screenshot, ResponseError};
 
     let response = Screenshot::request()
@@ -130,7 +154,7 @@ async fn grab_screen(dest: &Path) -> Result<(), String> {
 }
 
 #[cfg(not(target_os = "linux"))]
-async fn grab_screen(_dest: &Path) -> Result<(), String> {
+async fn grab_screen(_app: &AppHandle, _dest: &Path) -> Result<(), String> {
     Err("Screen capture is only available on Linux so far.".into())
 }
 
@@ -197,6 +221,8 @@ pub async fn crop_capture(
 pub struct CapturePermission {
     /// `granted`, `denied`, `unset` or `unknown`.
     state: &'static str,
+    /// `silent` (screen sharing) or `screenshot` (shutter sound and flash).
+    method: Option<&'static str>,
     /// The app id the screenshot service sees Squint as.
     app_id: Option<String>,
 }
@@ -219,12 +245,16 @@ fn app_id_from_unit(unit: &str) -> Option<String> {
     (!id.is_empty()).then(|| id.to_string())
 }
 
-/// Reads the screenshot permission GNOME stored for Squint.
+/// Whether Squint may capture, and how. A saved screen-share token means
+/// silent capture; otherwise this reads the screenshot permission GNOME stored.
 #[tauri::command]
-pub fn capture_permission() -> CapturePermission {
+pub fn capture_permission(app: AppHandle) -> CapturePermission {
     let app_id = portal_app_id();
+    if token_file(&app).is_some_and(|t| t.is_file()) {
+        return CapturePermission { state: "granted", method: Some("silent"), app_id };
+    }
     let Some(id) = app_id.as_deref() else {
-        return CapturePermission { state: "unknown", app_id };
+        return CapturePermission { state: "unknown", method: None, app_id };
     };
     let out = std::process::Command::new("gdbus")
         .args([
@@ -245,24 +275,25 @@ pub fn capture_permission() -> CapturePermission {
         // No screenshot table yet means nothing was ever allowed.
         _ => String::new(),
     };
-    let state = if text.contains(&format!("'{id}': ['yes']")) {
-        "granted"
+    let (state, method) = if text.contains(&format!("'{id}': ['yes']")) {
+        ("granted", Some("screenshot"))
     } else if text.contains(&format!("'{id}': ['no']")) {
-        "denied"
+        ("denied", None)
     } else {
-        "unset"
+        ("unset", None)
     };
-    CapturePermission { state, app_id }
+    CapturePermission { state, method, app_id }
 }
 
-/// Asks for a screenshot while Squint's settings window has focus, which is
-/// when GNOME shows its one-time "Allow" dialog. The screenshot is discarded.
+/// Captures once and throws the picture away, so GNOME shows its one-time
+/// dialog: "Share screen" for silent capture, or "Allow screenshots" (which
+/// GNOME only shows while Squint's settings window has focus).
 #[tauri::command]
 pub async fn request_capture_permission(app: AppHandle) -> Result<CapturePermission, String> {
     let probe = captures_dir(&app)?.join("permission-check.png");
-    let result = grab_screen(&probe).await;
+    let result = grab_screen(&app, &probe).await;
     let _ = std::fs::remove_file(&probe);
-    result.map(|_| capture_permission())
+    result.map(|_| capture_permission(app))
 }
 
 #[cfg(test)]
