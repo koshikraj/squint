@@ -95,9 +95,14 @@ fn prune(root: &Path) {
     }
 }
 
+/// Shown when the desktop refuses a screenshot, almost always because Squint
+/// hasn't been allowed to take screenshots yet.
+pub const NOT_ALLOWED: &str =
+    "Squint isn't allowed to take screenshots yet. Choose Allow screen capture in Squint's settings.";
+
 #[cfg(target_os = "linux")]
 async fn grab_screen(dest: &Path) -> Result<(), String> {
-    use ashpd::desktop::screenshot::Screenshot;
+    use ashpd::desktop::{screenshot::Screenshot, ResponseError};
 
     let response = Screenshot::request()
         .interactive(false)
@@ -106,7 +111,11 @@ async fn grab_screen(dest: &Path) -> Result<(), String> {
         .await
         .map_err(|e| format!("The screenshot service didn't respond: {e}"))?
         .response()
-        .map_err(|e| format!("The screenshot wasn't taken: {e}"))?;
+        .map_err(|e| match e {
+            ashpd::Error::Response(ResponseError::Other) => NOT_ALLOWED.to_string(),
+            ashpd::Error::Response(ResponseError::Cancelled) => "The screenshot was cancelled.".into(),
+            other => format!("The screenshot wasn't taken: {other}"),
+        })?;
     let uri = response.uri().as_str();
     let src = url::Url::parse(uri)
         .ok()
@@ -181,4 +190,91 @@ pub async fn crop_capture(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CapturePermission {
+    /// `granted`, `denied`, `unset` or `unknown`.
+    state: &'static str,
+    /// The app id the screenshot service sees Squint as.
+    app_id: Option<String>,
+}
+
+/// The app id xdg-desktop-portal gives an unsandboxed app: taken from the
+/// systemd scope it runs in, e.g. `app-gnome-dev.squint.app-1234.scope`.
+fn portal_app_id() -> Option<String> {
+    let cgroup = std::fs::read_to_string("/proc/self/cgroup").ok()?;
+    app_id_from_unit(cgroup.lines().last()?.rsplit('/').next()?)
+}
+
+fn app_id_from_unit(unit: &str) -> Option<String> {
+    let name = unit
+        .strip_suffix(".scope")
+        .and_then(|s| s.rsplit_once('-').map(|(head, _random)| head))
+        .or_else(|| unit.strip_suffix(".service").map(|s| s.split('@').next().unwrap_or(s)))?
+        .strip_prefix("app-")?;
+    // Drop the launcher prefix ("gnome-") if there is one.
+    let id = name.split_once('-').map(|(_, id)| id).unwrap_or(name);
+    (!id.is_empty()).then(|| id.to_string())
+}
+
+/// Reads the screenshot permission GNOME stored for Squint.
+#[tauri::command]
+pub fn capture_permission() -> CapturePermission {
+    let app_id = portal_app_id();
+    let Some(id) = app_id.as_deref() else {
+        return CapturePermission { state: "unknown", app_id };
+    };
+    let out = std::process::Command::new("gdbus")
+        .args([
+            "call",
+            "--session",
+            "--dest",
+            "org.freedesktop.impl.portal.PermissionStore",
+            "--object-path",
+            "/org/freedesktop/impl/portal/PermissionStore",
+            "--method",
+            "org.freedesktop.impl.portal.PermissionStore.Lookup",
+            "screenshot",
+            "screenshot",
+        ])
+        .output();
+    let text = match out {
+        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).into_owned(),
+        // No screenshot table yet means nothing was ever allowed.
+        _ => String::new(),
+    };
+    let state = if text.contains(&format!("'{id}': ['yes']")) {
+        "granted"
+    } else if text.contains(&format!("'{id}': ['no']")) {
+        "denied"
+    } else {
+        "unset"
+    };
+    CapturePermission { state, app_id }
+}
+
+/// Asks for a screenshot while Squint's settings window has focus, which is
+/// when GNOME shows its one-time "Allow" dialog. The screenshot is discarded.
+#[tauri::command]
+pub async fn request_capture_permission(app: AppHandle) -> Result<CapturePermission, String> {
+    let probe = captures_dir(&app)?.join("permission-check.png");
+    let result = grab_screen(&probe).await;
+    let _ = std::fs::remove_file(&probe);
+    result.map(|_| capture_permission())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::app_id_from_unit;
+
+    #[test]
+    fn reads_app_ids_from_scope_names() {
+        let id = |u: &str| app_id_from_unit(u);
+        assert_eq!(id("app-gnome-dev.squint.app-4242.scope").as_deref(), Some("dev.squint.app"));
+        assert_eq!(id("app-com.anthropic.Claude-4079.scope").as_deref(), Some("com.anthropic.Claude"));
+        assert_eq!(id("app-dev.squint.app@abc.service").as_deref(), Some("dev.squint.app"));
+        assert_eq!(id("session-2.scope"), None);
+    }
 }

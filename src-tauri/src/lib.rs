@@ -48,8 +48,9 @@ pub fn start_capture(app: &AppHandle) {
             }
             Err(message) => {
                 eprintln!("squint: capture failed: {message}");
-                let _ = app.emit_to(windows::OVERLAY, "capture:error", message);
-                windows::show_overlay_window(&app);
+                // Settings is where the person can fix it (usually by allowing capture).
+                let _ = app.emit_to(windows::SETTINGS, "capture:error", message);
+                windows::show_settings(&app);
             }
         }
 
@@ -98,6 +99,8 @@ pub fn run() {
             windows::open_settings,
             capture::current_capture,
             capture::crop_capture,
+            capture::capture_permission,
+            capture::request_capture_permission,
             agent::agent_spawn,
             agent::agent_write,
             agent::agent_kill,
