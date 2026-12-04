@@ -11,6 +11,7 @@ Squint is early. It runs on Linux with GNOME on Wayland; macOS is planned. See [
 - Ubuntu 24.04 or another GNOME desktop on Wayland
 - Node.js 22+ and Rust (stable)
 - At least one agent, installed and signed in: [Claude Code](https://claude.com/claude-code), Codex CLI, or any ACP agent
+- GStreamer's PipeWire plugin and `gst-launch-1.0` (`gstreamer1.0-pipewire`, `gstreamer1.0-tools`), already installed on Ubuntu desktops
 
 Install the system libraries Tauri needs:
 
@@ -42,7 +43,7 @@ npm run dev:app
 
 The settings window opens on launch.
 
-1. **Screen capture:** choose Allow screen capture, then Allow in GNOME's dialog. GNOME only asks once.
+1. **Screen capture:** choose Allow screen capture, pick your screen in GNOME's Share screen dialog, and choose Share. GNOME only asks once. After that, each capture grabs a single frame through screen sharing, with no shutter sound or flash; GNOME's screen-sharing icon shows for a moment. If screen sharing isn't available, Squint falls back to GNOME's screenshot service, which plays its shutter sound.
 2. **Shortcut:** pick a shortcut (Super + Shift + S by default) and choose Set shortcut. It runs `squint --capture`.
 3. **Agents:** pick the default agent. Each one starts an ACP adapter, for example `npx -y @agentclientprotocol/claude-agent-acp`. Edit the command to use a different adapter, or add your own.
 
@@ -69,11 +70,18 @@ npm run typecheck
 cd src-tauri && cargo test && cargo clippy
 ```
 
+To time silent capture on its own (it runs as Squint's app id, so GNOME's permission applies):
+
+```bash
+cd src-tauri && cargo build --example grab_frame && systemd-run --user --scope --unit=app-gnome-dev.squint.app-$$ target/debug/examples/grab_frame /tmp/frame.png ~/.config/dev.squint.app/screencast-token /tmp/gst-registry.bin
+```
+
 ## How it fits together
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Capture | `src-tauri/src/capture.rs` | Screenshot through the xdg-desktop-portal, crops selections, checks the one-time permission |
+| Capture | `src-tauri/src/capture.rs` | Captures the screen (silently when it can), crops selections, checks the one-time permission |
+| Silent capture | `src-tauri/src/screencast.rs` | One frame from a short screen-share session, read with GStreamer |
 | Agent processes | `src-tauri/src/agent.rs` | Starts agents in their own process group and streams their stdio to the UI |
 | Shortcut | `src-tauri/src/shortcut.rs` | Adds the GNOME custom shortcut |
 | ACP client | `src/agents/acpDriver.ts` | Speaks ACP to the agent: sessions, prompts with images, tool calls, permissions |
