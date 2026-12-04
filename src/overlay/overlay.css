@@ -1,0 +1,116 @@
+:root[data-view="overlay"] body {
+  background: #241f45;
+  overflow: hidden;
+  user-select: none;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  cursor: crosshair;
+  overflow: hidden;
+}
+
+.overlay-shot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+.overlay-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+}
+
+/* The selection stays bright; its huge shadow dims everything else. */
+.overlay-selection {
+  position: absolute;
+  border: 2px dashed var(--pop);
+  border-radius: var(--r-select);
+  box-shadow:
+    0 0 0 1.5px rgb(255 255 255 / 85%),
+    0 0 0 100vmax var(--scrim);
+  pointer-events: none;
+}
+
+.overlay-size {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 2px 10px;
+  border-radius: var(--r-pill);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: var(--lift);
+}
+
+.overlay-hint {
+  position: absolute;
+  top: var(--s6);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s4) var(--s2) var(--s2);
+  border-radius: var(--r-pill);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  font-weight: 500;
+  box-shadow: var(--lift);
+  cursor: default;
+  animation: pop-in 260ms var(--spring) both;
+}
+
+.overlay-hint kbd {
+  margin-left: var(--s2);
+  padding: 1px 8px;
+  border-radius: 7px;
+  background: var(--mist);
+  border-bottom: 2px solid var(--edge-color);
+  font: inherit;
+}
+
+.overlay-hint-soft {
+  color: var(--ink-soft);
+}
+
+.overlay-error,
+.overlay-debug {
+  position: absolute;
+  bottom: var(--s6);
+  left: 50%;
+  translate: -50% 0;
+  max-width: 560px;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-soft);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  box-shadow: var(--lift);
+  cursor: default;
+}
+
+.overlay-error {
+  border-left: 4px solid var(--pop);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
