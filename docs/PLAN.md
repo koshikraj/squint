@@ -57,7 +57,7 @@ hotkey (GNOME custom shortcut → `squint --capture`)
 
 ### 3. Polish and release
 
-- [ ] Silent capture: one frame from a screen-share session, no shutter sound or flash
+- [x] Silent capture: one frame from a screen-share session, no shutter sound or flash
 - [ ] Start the agent when the overlay opens, so the first answer comes faster
 - [ ] Capture history
 - [ ] Multi-monitor and fractional scaling
