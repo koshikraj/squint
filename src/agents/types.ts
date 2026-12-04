@@ -1,0 +1,55 @@
+import type { PermissionChoice, ToolStatus } from "../chat/types";
+
+/** An agent the person has set up, started with `command args…`. */
+export type AgentConfig = {
+  id: string;
+  name: string;
+  command: string;
+  args: string[];
+};
+
+/** Something the agent reported while working on a prompt. */
+export type AgentUpdate =
+  | { type: "text"; text: string }
+  | {
+      type: "tool";
+      id: string;
+      title?: string;
+      status?: ToolStatus;
+      toolKind?: string;
+    };
+
+export type PermissionRequest = {
+  title: string;
+  choices: PermissionChoice[];
+};
+
+export type AgentHandlers = {
+  onUpdate: (update: AgentUpdate) => void;
+  /** Resolves with the picked option id, or null if the request was cancelled. */
+  onPermission: (request: PermissionRequest) => Promise<string | null>;
+  /** The agent process went away. */
+  onExit: (message: string) => void;
+};
+
+export type PromptPart =
+  | { type: "text"; text: string }
+  | { type: "image"; base64: string; mimeType: string }
+  | { type: "file"; path: string; name: string; mimeType: string };
+
+export type StopReason = "end_turn" | "cancelled" | "max_tokens" | "refusal" | string;
+
+export interface AgentSession {
+  /** Whether the agent accepts images directly in prompts. */
+  readonly supportsImages: boolean;
+  prompt(parts: PromptPart[]): Promise<StopReason>;
+  cancel(): Promise<void>;
+  close(): void;
+}
+
+/** Starts an agent and opens a session in `cwd`. */
+export type AgentDriver = (
+  agent: AgentConfig,
+  cwd: string,
+  handlers: AgentHandlers,
+) => Promise<AgentSession>;
