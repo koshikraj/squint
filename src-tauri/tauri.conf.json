@@ -12,14 +12,35 @@
   "app": {
     "windows": [
       {
-        "label": "main",
+        "label": "overlay",
         "title": "Squint",
-        "width": 800,
-        "height": 600
+        "visible": false,
+        "decorations": false,
+        "resizable": false,
+        "fullscreen": true,
+        "skipTaskbar": true,
+        "alwaysOnTop": true,
+        "focus": true
+      },
+      {
+        "label": "settings",
+        "title": "Squint settings",
+        "width": 760,
+        "height": 620,
+        "minWidth": 560,
+        "minHeight": 480,
+        "visible": false,
+        "center": true
       }
     ],
     "security": {
-      "csp": null
+      "csp": null,
+      "assetProtocol": {
+        "enable": true,
+        "scope": [
+          "$APPCACHE/captures/**"
+        ]
+      }
     }
   },
   "bundle": {
@@ -31,7 +52,9 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "category": "Utility",
+    "shortDescription": "Squint at anything on your screen and ask your local agents"
   },
   "mainBinaryName": "squint"
 }

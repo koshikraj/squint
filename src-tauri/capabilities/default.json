@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Permissions for Squint's windows",
-  "windows": ["main"],
-  "permissions": ["core:default"]
+  "windows": ["overlay", "settings"],
+  "permissions": ["core:default", "store:default"]
 }
