@@ -29,6 +29,7 @@ hotkey (GNOME custom shortcut → `squint --capture`)
 
 - **GNOME 46 has no GlobalShortcuts portal.** The hotkey is a GNOME custom shortcut that runs `squint --capture`. Settings offers a button that adds it with `gsettings`.
 - **Wayland cannot position windows.** The overlay is one fullscreen window, and the chat bubble is drawn inside it, next to the selection.
+- **GNOME asks once before an app can take screenshots,** and only shows that dialog for the focused app. Settings has an Allow screen capture button for it. The permission is stored per app id, which the portal reads from the systemd scope, so Squint must run as `dev.squint.app` (`npm run dev:app` in development, a matching desktop file when packaged).
 - **GUI apps miss shell PATH.** At startup Squint reads `PATH` from the login shell so `claude`, `codex` and `npx` resolve.
 - **macOS later:** ScreenCaptureKit, NSPanel overlay, Developer ID signing. Same UI and ACP code.
 
@@ -36,16 +37,17 @@ hotkey (GNOME custom shortcut → `squint --capture`)
 
 ### 1. Basic app (first PR)
 
-- [ ] Tauri 2 + React scaffold, design tokens, fonts
-- [ ] Tray icon with Capture, Settings, Quit
-- [ ] Single instance; `squint --capture` triggers a capture
-- [ ] Portal screenshot shown frozen in a fullscreen overlay
-- [ ] Drag to select, Esc to cancel, crop saved to the cache folder
-- [ ] Chat bubble placed beside the selection with a tail pointing at it
-- [ ] Rust process bridge: spawn agent, pipe stdin/stdout, kill
-- [ ] ACP client: initialize, new session, prompt with the image, stream the reply
-- [ ] Tool call chips and permission prompts (allow once, always, deny)
-- [ ] Settings: agent list, default agent, custom command, GNOME shortcut button
+- [x] Tauri 2 + React scaffold, design tokens, fonts
+- [x] Tray icon with Capture, Settings, Quit
+- [x] Single instance; `squint --capture` triggers a capture
+- [x] Portal screenshot shown frozen in a fullscreen overlay
+- [x] Drag to select, Esc to cancel, crop saved to the cache folder
+- [x] Chat bubble placed beside the selection with a tail pointing at it
+- [x] Rust process bridge: spawn agent, pipe stdin/stdout, kill
+- [x] ACP client: initialize, new session, prompt with the image, stream the reply
+- [x] Tool call chips and permission prompts (allow once, always, deny)
+- [x] Settings: agent list, default agent, custom command, GNOME shortcut button
+- [x] One-time screen capture permission from settings
 
 ### 2. Live image work
 
@@ -55,6 +57,7 @@ hotkey (GNOME custom shortcut → `squint --capture`)
 
 ### 3. Polish and release
 
+- [ ] Start the agent when the overlay opens, so the first answer comes faster
 - [ ] Keep a bubble open after the overlay closes (pinned window)
 - [ ] Capture history
 - [ ] Multi-monitor and fractional scaling
