@@ -1,0 +1,88 @@
+/* Shared buttons. Pills for actions, round buttons for icons. */
+
+.pill-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 34px;
+  padding: 0 var(--s4);
+  border: 0;
+  border-radius: var(--r-pill);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  font-weight: 500;
+  transition:
+    background-color 120ms ease,
+    scale 160ms var(--spring);
+}
+
+.pill-button:active {
+  scale: 0.96;
+}
+
+.pill-button[data-tone="primary"] {
+  background: var(--pop);
+  color: #241f45;
+}
+
+.pill-button[data-tone="allow"] {
+  background: var(--mint);
+  color: #241f45;
+}
+
+.pill-button[data-tone="quiet"] {
+  background: var(--mist);
+  color: var(--ink);
+}
+
+.pill-button[data-tone="quiet"]:hover {
+  background: color-mix(in srgb, var(--mist), var(--ink) 7%);
+}
+
+.pill-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.round-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pop);
+  color: #241f45;
+  transition: scale 160ms var(--spring);
+}
+
+.round-button:not(:disabled):hover {
+  scale: 1.06;
+}
+
+.round-button:not(:disabled):active {
+  scale: 0.94;
+}
+
+.round-button:disabled {
+  background: var(--mist);
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+.icon-button:hover {
+  background: var(--mist);
+  color: var(--ink);
+}

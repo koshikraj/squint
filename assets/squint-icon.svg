@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="eye">
+      <ellipse cx="512" cy="470" rx="232" ry="182"/>
+    </clipPath>
+  </defs>
+  <!-- speech bubble body with a short tail at the lower left -->
+  <path fill="#FF4F9A" d="M512 96c235 0 424 170 424 380S747 856 512 856c-58 0-113-10-163-29l-170 82c-24 11-48-13-37-37l62-136C147 676 88 580 88 476 88 266 277 96 512 96z"/>
+  <!-- eye -->
+  <g clip-path="url(#eye)">
+    <rect x="260" y="270" width="504" height="400" fill="#FFFFFF"/>
+    <circle cx="548" cy="492" r="108" fill="#241F45"/>
+    <circle cx="590" cy="448" r="34" fill="#FFFFFF"/>
+    <!-- upper lid, half closed: the squint -->
+    <path fill="#FF4F9A" d="M250 260H780V402C690 360 600 344 512 346 424 344 334 360 250 402z"/>
+  </g>
+  <!-- lid line -->
+  <path fill="none" stroke="#241F45" stroke-width="22" stroke-linecap="round" d="M284 388C356 356 434 342 512 344c78-2 156 12 228 44"/>
+</svg>
