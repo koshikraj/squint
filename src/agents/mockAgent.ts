@@ -12,6 +12,9 @@ return total - total * (coupon.percent / 100);
 
 With that change the test gets **90** as expected.`;
 
+// Add `?fail-start` to the preview URL to see the error state: the first start fails.
+let failuresLeft = new URLSearchParams(window.location.search).has("fail-start") ? 1 : 0;
+
 /**
  * A pretend agent for previewing the UI in a browser. It reads the selection,
  * asks permission to run a command when the prompt mentions running or fixing,
@@ -19,6 +22,10 @@ With that change the test gets **90** as expected.`;
  */
 export const mockDriver: AgentDriver = async (_agent, _cwd, handlers) => {
   await sleep(700);
+  if (failuresLeft > 0) {
+    failuresLeft--;
+    throw new Error("The pretend agent failed on purpose (preview of the error state).");
+  }
   let cancelled = false;
 
   const session: AgentSession = {
