@@ -4,21 +4,28 @@ import { isTauri } from "./platform";
 
 export type CapturePermission = {
   state: "granted" | "denied" | "unset" | "unknown";
+  /** `silent` uses screen sharing; `screenshot` plays GNOME's shutter sound and flashes. */
+  method: "silent" | "screenshot" | null;
   /** The app id the desktop's screenshot service sees Squint as. */
   appId: string | null;
 };
 
-const PREVIEW_PERMISSION: CapturePermission = { state: "unset", appId: "dev.squint.app" };
+const PREVIEW_PERMISSION: CapturePermission = {
+  state: "unset",
+  method: null,
+  appId: "dev.squint.app",
+};
 
 export async function capturePermission(): Promise<CapturePermission> {
   if (!isTauri) return PREVIEW_PERMISSION;
   return invoke<CapturePermission>("capture_permission");
 }
 
-/** Triggers the desktop's one-time "Allow screenshots" dialog. */
+/** Captures once so GNOME shows its one-time "Share screen" (or "Allow screenshots") dialog. */
 export async function requestCapturePermission(): Promise<CapturePermission> {
   if (!isTauri) {
     PREVIEW_PERMISSION.state = "granted";
+    PREVIEW_PERMISSION.method = "silent";
     return PREVIEW_PERMISSION;
   }
   return invoke<CapturePermission>("request_capture_permission");

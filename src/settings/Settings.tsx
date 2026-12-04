@@ -333,13 +333,16 @@ function CaptureSection() {
           {error}
         </p>
       )}
-      {granted ? (
-        <p className="settings-note capture-ok">Squint can take screenshots.</p>
+      {granted && permission?.method === "silent" ? (
+        <p className="settings-note capture-ok">
+          Squint captures silently. GNOME shows its screen-sharing icon for a moment each time.
+        </p>
       ) : (
         <>
           <p className="settings-note">
-            GNOME asks once before Squint can take screenshots. Choose Allow in the dialog that
-            opens.
+            {granted
+              ? "Squint can capture, but GNOME plays a shutter sound and flashes each time. Silent capture uses screen sharing instead."
+              : "GNOME asks once which screen Squint may capture. Pick your screen and choose Share. After that, Squint grabs a single frame only when you press the shortcut."}
           </p>
           <button
             type="button"
@@ -348,7 +351,7 @@ function CaptureSection() {
             onClick={allow}
             disabled={asking}
           >
-            {asking ? "Waiting for GNOME" : "Allow screen capture"}
+            {asking ? "Waiting for GNOME" : granted ? "Turn on silent capture" : "Allow screen capture"}
           </button>
         </>
       )}
