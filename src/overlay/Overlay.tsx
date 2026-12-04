@@ -12,8 +12,8 @@ import { Squint } from "../mascot/Squint";
 import { ChatBubble } from "../chat/ChatBubble";
 import { acpDriver } from "../agents/acpDriver";
 import { mockDriver } from "../agents/mockAgent";
-import { DEFAULT_AGENT_ID, PRESET_AGENTS } from "../agents/presets";
 import { useAgentChat } from "../agents/useAgentChat";
+import { useSettings, useTheme } from "../settings/settings";
 import {
   isUsableSelection,
   placeBubble,
@@ -37,11 +37,14 @@ export function Overlay() {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [selection, setSelection] = useState<Rect | null>(null);
   const [crop, setCrop] = useState<Crop | null>(null);
-  const [agentId, setAgentId] = useState(DEFAULT_AGENT_ID);
+  const [settings] = useSettings();
+  const [agentId, setAgentId] = useState<string | null>(null);
   const view = useViewSize();
+  useTheme(settings.theme);
 
-  const agents = PRESET_AGENTS;
-  const agent = agents.find((a) => a.id === agentId) ?? agents[0];
+  const agents = settings.agents;
+  const agent =
+    agents.find((a) => a.id === (agentId ?? settings.defaultAgentId)) ?? agents[0];
   const chat = useAgentChat({ agent, crop, driver: isTauri ? acpDriver : mockDriver });
 
   const reset = useCallback(() => {
@@ -56,6 +59,7 @@ export function Overlay() {
       watchCaptures(
         (c) => {
           reset();
+          setAgentId(null);
           setCapture(c);
         },
         (message) => setError(message),
