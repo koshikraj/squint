@@ -62,6 +62,14 @@ type Options = {
 export function useAgentChat({ agent, crop, driver }: Options) {
   const [items, setItems] = useState<ChatItem[]>([]);
   const [status, setStatus] = useState<ChatStatus>("connecting");
+  const statusRef = useRef(status);
+  statusRef.current = status;
+  // Bumped to restart the agent after it failed to start or stopped.
+  const [attempt, setAttempt] = useState(0);
+  const started = useRef<{ crop: Crop | null; agentId?: string; attempt: number }>({
+    crop: null,
+    attempt: 0,
+  });
   const session = useRef<AgentSession | null>(null);
   const cropRef = useRef<Crop | null>(crop);
   const imageSent = useRef(false);
@@ -114,14 +122,24 @@ export function useAgentChat({ agent, crop, driver }: Options) {
     [notice],
   );
 
-  // A new selection or a different agent starts a new session.
+  // A new selection or a different agent starts a new session; a retry
+  // restarts the agent but keeps the conversation and any queued messages.
   useEffect(() => {
     const current = agentRef.current;
     cropRef.current = crop;
     if (!current || !crop) return;
     let alive = true;
-    setItems([]);
+    const prev = started.current;
+    const retry = prev.crop === crop && prev.agentId === current.id && prev.attempt !== attempt;
+    started.current = { crop, agentId: current.id, attempt };
+    if (retry) {
+      notice(`Starting ${current.name} again…`, "info");
+    } else {
+      setItems([]);
+      queue.current = [];
+    }
     setStatus("connecting");
+    // A new session hasn't seen the image yet.
     imageSent.current = false;
 
     const handlers: AgentHandlers = {
@@ -166,15 +184,22 @@ export function useAgentChat({ agent, crop, driver }: Options) {
       cancelPermissions();
       session.current?.close();
       session.current = null;
-      queue.current = [];
     };
-  }, [agent?.id, crop, driver, runPrompt, notice, cancelPermissions]);
+  }, [agent?.id, crop, driver, runPrompt, notice, cancelPermissions, attempt]);
 
+  /** Sends now, or queues until the agent is ready. After a failure, restarts it. */
   const send = useCallback(
     (text: string) => {
       setItems((prev) => [...prev, { kind: "user", id: nextId("u"), text }]);
-      if (session.current) void runPrompt(text);
-      else queue.current.push(text);
+      if (session.current) {
+        void runPrompt(text);
+        return;
+      }
+      queue.current.push(text);
+      if (statusRef.current === "error") {
+        statusRef.current = "connecting";
+        setAttempt((a) => a + 1);
+      }
     },
     [runPrompt],
   );

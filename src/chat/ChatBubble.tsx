@@ -83,7 +83,11 @@ export function ChatBubble(props: Props) {
       <Composer
         busy={status === "thinking"}
         placeholder={
-          status === "connecting" ? `Starting ${agentName}…` : `Ask ${agentName} about this`
+          status === "connecting"
+            ? `Starting ${agentName}…`
+            : status === "error"
+              ? `Send a message to start ${agentName} again`
+              : `Ask ${agentName} about this`
         }
         onSend={props.onSend}
         onStop={props.onStop}
