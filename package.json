@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "tauri": "tauri",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev:app": "scripts/dev-launch.sh"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "^2.12.1",
