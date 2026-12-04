@@ -41,6 +41,37 @@ pub struct Crop {
 pub struct CaptureState {
     pub current: Mutex<Option<Capture>>,
     pub busy: Mutex<bool>,
+    /// The capture whose overlay hasn't been shown or dismissed yet. The
+    /// fallback reveal only fires while this still names its capture.
+    pending_reveal: Mutex<Option<String>>,
+}
+
+impl CaptureState {
+    pub fn expect_reveal(&self, id: &str) {
+        if let Ok(mut pending) = self.pending_reveal.lock() {
+            *pending = Some(id.to_string());
+        }
+    }
+
+    /// The overlay was shown or dismissed, so no fallback should fire.
+    pub fn settle_reveal(&self) {
+        if let Ok(mut pending) = self.pending_reveal.lock() {
+            *pending = None;
+        }
+    }
+
+    /// True once, if capture `id` is still waiting to be shown.
+    pub fn take_reveal(&self, id: &str) -> bool {
+        let Ok(mut pending) = self.pending_reveal.lock() else {
+            return false;
+        };
+        if pending.as_deref() == Some(id) {
+            *pending = None;
+            true
+        } else {
+            false
+        }
+    }
 }
 
 fn now_millis() -> u128 {
@@ -298,7 +329,21 @@ pub async fn request_capture_permission(app: AppHandle) -> Result<CapturePermiss
 
 #[cfg(test)]
 mod tests {
-    use super::app_id_from_unit;
+    use super::{app_id_from_unit, CaptureState};
+
+    #[test]
+    fn fallback_reveal_fires_only_for_an_unsettled_current_capture() {
+        let state = CaptureState::default();
+        state.expect_reveal("a");
+        state.settle_reveal(); // shown or dismissed
+        assert!(!state.take_reveal("a"));
+
+        state.expect_reveal("b");
+        state.expect_reveal("c"); // a newer capture replaced it
+        assert!(!state.take_reveal("b"));
+        assert!(state.take_reveal("c"));
+        assert!(!state.take_reveal("c"));
+    }
 
     #[test]
     fn reads_app_ids_from_scope_names() {

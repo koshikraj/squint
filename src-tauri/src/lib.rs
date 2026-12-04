@@ -38,12 +38,16 @@ pub fn start_capture(app: &AppHandle) {
                 if let Ok(mut current) = state.current.lock() {
                     *current = Some(c.clone());
                 }
+                state.expect_reveal(&c.id);
+                let id = c.id.clone();
                 let _ = app.emit_to(windows::OVERLAY, "capture:ready", c);
                 // Fallback in case the overlay page never reports that it loaded.
+                // It stands down once the overlay was shown or dismissed, or a
+                // newer capture took over.
                 let late = app.clone();
                 tauri::async_runtime::spawn(async move {
                     tokio::time::sleep(Duration::from_millis(1500)).await;
-                    if !windows::overlay_visible(&late) {
+                    if late.state::<CaptureState>().take_reveal(&id) {
                         windows::show_overlay_window(&late);
                     }
                 });

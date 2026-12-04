@@ -1,5 +1,7 @@
 use tauri::{AppHandle, Manager, WebviewWindow};
 
+use crate::capture::CaptureState;
+
 pub const OVERLAY: &str = "overlay";
 pub const SETTINGS: &str = "settings";
 
@@ -39,11 +41,13 @@ pub fn overlay_visible(app: &AppHandle) -> bool {
 /// one never flashes on screen.
 #[tauri::command]
 pub fn show_overlay(app: AppHandle) {
+    app.state::<CaptureState>().settle_reveal();
     show_overlay_window(&app);
 }
 
 #[tauri::command]
 pub fn hide_overlay(app: AppHandle) {
+    app.state::<CaptureState>().settle_reveal();
     hide_overlay_window(&app);
 }
 
