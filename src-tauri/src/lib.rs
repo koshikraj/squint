@@ -84,6 +84,7 @@ pub fn run() {
         .manage(Agents::default())
         .setup(|app| {
             tray::create(app.handle())?;
+            shortcut::refresh(app.handle());
             #[cfg(target_os = "linux")]
             if let Some(registry) = capture::gst_registry(app.handle()) {
                 screencast::warm_up(registry);

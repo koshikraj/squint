@@ -4,6 +4,7 @@
 use std::process::Command;
 
 use serde::Serialize;
+use tauri::AppHandle;
 
 const MEDIA_KEYS: &str = "org.gnome.settings-daemon.plugins.media-keys";
 const LIST_KEY: &str = "custom-keybindings";
@@ -84,8 +85,37 @@ pub fn shortcut_status() -> ShortcutState {
     }
 }
 
+/// Quotes `s` as one word for a POSIX shell (and for GLib's argv parser).
+fn shell_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', r"'\''"))
+}
+
+/// The command the shortcut runs. GNOME starts shortcut commands in a scope
+/// named after the program file (`app-gnome-squint-…`), and the screenshot
+/// portal reads the app id from that scope. When Squint isn't running yet, the
+/// shortcut would start it under the wrong app id, so the command starts it
+/// through `systemd-run` in a scope named after Squint's real app id.
+fn capture_command(app_id: &str, exe: &str) -> String {
+    let script = format!(
+        "exec systemd-run --user --scope --quiet --collect --unit=app-gnome-{app_id}-$$ -- {} --capture",
+        shell_quote(exe)
+    );
+    format!("sh -c {}", shell_quote(&script))
+}
+
+/// Re-saves an existing shortcut so its command points at the current program
+/// (it changes between builds, and AppImages can be moved anywhere).
+pub fn refresh(app: &AppHandle) {
+    if let Some(Err(e)) = shortcut_status()
+        .binding
+        .map(|binding| install_shortcut(app.clone(), binding))
+    {
+        eprintln!("squint: couldn't refresh the capture shortcut: {e}");
+    }
+}
+
 #[tauri::command]
-pub fn install_shortcut(binding: String) -> Result<(), String> {
+pub fn install_shortcut(app: AppHandle, binding: String) -> Result<(), String> {
     if !is_gnome() {
         return Err("Squint can only add shortcuts on GNOME so far.".into());
     }
@@ -102,12 +132,7 @@ pub fn install_shortcut(binding: String) -> Result<(), String> {
         .map(Ok)
         .unwrap_or_else(std::env::current_exe)
         .map_err(|e| e.to_string())?;
-    let exe = exe.to_string_lossy();
-    let command = if exe.contains(char::is_whitespace) {
-        format!("\"{exe}\" --capture")
-    } else {
-        format!("{exe} --capture")
-    };
+    let command = capture_command(&app.config().identifier, &exe.to_string_lossy());
 
     let schema = entry_schema();
     gsettings(&["set", &schema, "name", &gvariant_string("Squint capture")])?;
@@ -133,6 +158,24 @@ mod tests {
     #[test]
     fn appends_to_an_existing_list() {
         assert_eq!(with_entry("['/a/', '/b/']", "/x/"), "['/a/', '/b/', '/x/']");
+    }
+
+    #[test]
+    fn starts_squint_in_its_own_scope() {
+        assert_eq!(
+            capture_command("dev.squint.app", "/opt/squint/squint"),
+            r#"sh -c 'exec systemd-run --user --scope --quiet --collect --unit=app-gnome-dev.squint.app-$$ -- '\''/opt/squint/squint'\'' --capture'"#
+        );
+    }
+
+    #[test]
+    fn shell_quoting_survives_a_real_shell() {
+        let path = "/opt/it's a \"test\"/$HOME/squint";
+        let out = Command::new("sh")
+            .args(["-c", &format!("printf %s {}", shell_quote(path))])
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout), path);
     }
 
     #[test]
