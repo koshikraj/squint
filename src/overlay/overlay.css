@@ -87,8 +87,7 @@
   color: var(--ink-soft);
 }
 
-.overlay-error,
-.overlay-debug {
+.overlay-error {
   position: absolute;
   bottom: var(--s6);
   left: 50%;

@@ -19,7 +19,7 @@ describe("placeBubble", () => {
   it("prefers the right side", () => {
     const p = placeBubble({ x: 100, y: 100, w: 400, h: 200 }, view, bubble);
     expect(p.side).toBe("right");
-    expect(p.x).toBe(536);
+    expect(p.x).toBe(564);
     expect(p.y).toBe(100);
   });
 

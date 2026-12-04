@@ -32,7 +32,7 @@ export function placeBubble(
   sel: Rect,
   view: Size,
   bubble: Size,
-  gap = 36,
+  gap = 64,
   margin = 16,
 ): Placement {
   const maxX = view.w - bubble.w - margin;
@@ -94,7 +94,7 @@ export function tailDots(sel: Rect, p: Placement, bubble: Size): Dot[] {
     default:
       return [];
   }
-  const radii = [4, 6, 8.5];
+  const radii = [5, 7.5, 10];
   return [0.22, 0.5, 0.78].map((t, i) => ({
     x: from.x + (to.x - from.x) * t,
     y: from.y + (to.y - from.y) * t,

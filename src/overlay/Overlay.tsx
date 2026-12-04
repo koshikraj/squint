@@ -9,13 +9,23 @@ import {
 } from "../lib/capture";
 import { isTauri } from "../lib/platform";
 import { Squint } from "../mascot/Squint";
+import { ChatBubble } from "../chat/ChatBubble";
+import { mockDriver } from "../agents/mockAgent";
+import { DEFAULT_AGENT_ID, PRESET_AGENTS } from "../agents/presets";
+import { useAgentChat } from "../agents/useAgentChat";
 import {
   isUsableSelection,
+  placeBubble,
   rectFromDrag,
+  tailDots,
+  type Placement,
   type Point,
   type Rect,
+  type Size,
 } from "./geometry";
 import "./overlay.css";
+
+const BUBBLE_WIDTH = 380;
 
 type Drag = { start: Point; current: Point };
 
@@ -26,6 +36,12 @@ export function Overlay() {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [selection, setSelection] = useState<Rect | null>(null);
   const [crop, setCrop] = useState<Crop | null>(null);
+  const [agentId, setAgentId] = useState(DEFAULT_AGENT_ID);
+  const view = useViewSize();
+
+  const agents = PRESET_AGENTS;
+  const agent = agents.find((a) => a.id === agentId) ?? agents[0];
+  const chat = useAgentChat({ agent, crop, driver: mockDriver });
 
   const reset = useCallback(() => {
     setDrag(null);
@@ -144,11 +160,84 @@ export function Overlay() {
         </div>
       )}
 
-      {crop && selection && (
-        <div className="overlay-debug" data-no-select>
-          Saved {crop.width} × {crop.height}
-        </div>
+      {selection && !drag && (
+        <Chat
+          selection={selection}
+          view={view}
+          agents={agents}
+          agentId={agent.id}
+          chat={chat}
+          onSwitchAgent={setAgentId}
+          onClose={close}
+        />
       )}
     </div>
   );
+}
+
+type ChatProps = {
+  selection: Rect;
+  view: Size;
+  agents: { id: string; name: string }[];
+  agentId: string;
+  chat: ReturnType<typeof useAgentChat>;
+  onSwitchAgent: (id: string) => void;
+  onClose: () => void;
+};
+
+/** The chat bubble placed beside the selection, joined to it by thought dots. */
+function Chat({ selection, view, agents, agentId, chat, onSwitchAgent, onClose }: ChatProps) {
+  const maxHeight = Math.min(560, Math.round(view.h * 0.7));
+  const bubble = { w: BUBBLE_WIDTH, h: maxHeight };
+  const p = placeBubble(selection, view, bubble);
+  const dots = tailDots(selection, p, bubble);
+
+  return (
+    <>
+      <svg className="tail" aria-hidden="true">
+        {dots.map((d, i) => (
+          <circle key={i} cx={d.x} cy={d.y} r={d.r} />
+        ))}
+      </svg>
+      <ChatBubble
+        style={bubbleStyle(p, maxHeight, view)}
+        origin={ORIGINS[p.side]}
+        agents={agents}
+        agentId={agentId}
+        items={chat.items}
+        status={chat.status}
+        onSwitchAgent={onSwitchAgent}
+        onSend={chat.send}
+        onStop={chat.stop}
+        onAnswer={chat.answer}
+        onClose={onClose}
+      />
+    </>
+  );
+}
+
+const ORIGINS: Record<Placement["side"], string> = {
+  right: "left top",
+  bottom: "left top",
+  left: "right top",
+  top: "left bottom",
+  inside: "center",
+};
+
+/** Bubbles above the selection grow upward, so they are pinned by their bottom. */
+function bubbleStyle(p: Placement, maxHeight: number, view: Size) {
+  return p.side === "top"
+    ? { left: p.x, bottom: view.h - (p.y + maxHeight), maxHeight }
+    : { left: p.x, top: p.y, maxHeight };
+}
+
+function useViewSize(): Size {
+  const read = () => ({ w: window.innerWidth, h: window.innerHeight });
+  const [size, setSize] = useState(read);
+  useEffect(() => {
+    const onResize = () => setSize(read());
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return size;
 }
