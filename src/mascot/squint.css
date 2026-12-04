@@ -1,0 +1,60 @@
+.squint {
+  flex: none;
+  overflow: visible;
+}
+
+.squint-body {
+  fill: var(--pop);
+}
+
+.squint-lid-line {
+  fill: none;
+  stroke: #241f45;
+  stroke-width: 22;
+  stroke-linecap: round;
+}
+
+.squint-lid,
+.squint-pupil {
+  transition: transform 260ms var(--spring);
+}
+
+/* Thinking: squint harder and glance left and right. */
+.squint[data-state="thinking"] .squint-lid {
+  transform: translateY(78px);
+}
+
+.squint[data-state="thinking"] .squint-pupil {
+  animation: squint-glance 1.8s ease-in-out infinite;
+}
+
+/* Done: one quick blink. */
+.squint[data-state="blink"] .squint-lid {
+  animation: squint-blink 380ms ease-in-out 1;
+}
+
+@keyframes squint-glance {
+  0%,
+  100% {
+    transform: translateX(-46px);
+  }
+  50% {
+    transform: translateX(40px);
+  }
+}
+
+@keyframes squint-blink {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(300px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .squint[data-state="thinking"] .squint-pupil {
+    animation: none;
+  }
+}
