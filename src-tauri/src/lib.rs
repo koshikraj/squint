@@ -1,5 +1,7 @@
 mod agent;
 mod capture;
+#[cfg(target_os = "linux")]
+pub mod screencast;
 mod shell_env;
 mod shortcut;
 mod tray;
