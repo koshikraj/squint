@@ -57,8 +57,8 @@ hotkey (GNOME custom shortcut → `squint --capture`)
 
 ### 3. Polish and release
 
+- [ ] Silent capture: one frame from a screen-share session, no shutter sound or flash
 - [ ] Start the agent when the overlay opens, so the first answer comes faster
-- [ ] Keep a bubble open after the overlay closes (pinned window)
 - [ ] Capture history
 - [ ] Multi-monitor and fractional scaling
 - [ ] AppImage + .deb via `tauri-action`, updater
