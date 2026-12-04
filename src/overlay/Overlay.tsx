@@ -10,6 +10,7 @@ import {
 import { isTauri } from "../lib/platform";
 import { Squint } from "../mascot/Squint";
 import { ChatBubble } from "../chat/ChatBubble";
+import { acpDriver } from "../agents/acpDriver";
 import { mockDriver } from "../agents/mockAgent";
 import { DEFAULT_AGENT_ID, PRESET_AGENTS } from "../agents/presets";
 import { useAgentChat } from "../agents/useAgentChat";
@@ -41,7 +42,7 @@ export function Overlay() {
 
   const agents = PRESET_AGENTS;
   const agent = agents.find((a) => a.id === agentId) ?? agents[0];
-  const chat = useAgentChat({ agent, crop, driver: mockDriver });
+  const chat = useAgentChat({ agent, crop, driver: isTauri ? acpDriver : mockDriver });
 
   const reset = useCallback(() => {
     setDrag(null);
