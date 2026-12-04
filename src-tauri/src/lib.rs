@@ -48,6 +48,7 @@ pub fn start_capture(app: &AppHandle) {
                 tauri::async_runtime::spawn(async move {
                     tokio::time::sleep(Duration::from_millis(1500)).await;
                     if late.state::<CaptureState>().take_reveal(&id) {
+                        eprintln!("squint: the overlay didn't report its screenshot loading; showing it anyway");
                         windows::show_overlay_window(&late);
                     }
                 });

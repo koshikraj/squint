@@ -189,9 +189,17 @@ async fn grab_screen(_app: &AppHandle, _dest: &Path) -> Result<(), String> {
     Err("Screen capture is only available on Linux so far.".into())
 }
 
+/// The capture the overlay page should show when it (re)loads: one still
+/// waiting to be revealed, or the one on screen. A closed overlay stays closed.
 #[tauri::command]
-pub fn current_capture(state: State<'_, CaptureState>) -> Option<Capture> {
-    state.current.lock().ok()?.clone()
+pub fn current_capture(app: AppHandle, state: State<'_, CaptureState>) -> Option<Capture> {
+    let capture = state.current.lock().ok()?.clone()?;
+    let waiting = state
+        .pending_reveal
+        .lock()
+        .ok()
+        .is_some_and(|p| p.as_deref() == Some(capture.id.as_str()));
+    (waiting || crate::windows::overlay_visible(&app)).then_some(capture)
 }
 
 /// Saves the selected region (in image pixels) next to the screenshot and
