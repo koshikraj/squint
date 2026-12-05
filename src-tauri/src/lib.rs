@@ -108,11 +108,15 @@ pub fn run() {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();
+                if window.label() == windows::OVERLAY {
+                    windows::overlay_dismissed(window.app_handle());
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
             windows::hide_overlay,
             windows::show_overlay,
+            windows::overlay_as_window,
             windows::open_settings,
             capture::current_capture,
             capture::crop_capture,
