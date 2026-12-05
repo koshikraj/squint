@@ -11,7 +11,8 @@ if (view === "overlay") {
   // Esc must close the fullscreen overlay even if the page itself has broken,
   // so this listener lives outside React.
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") void closeOverlay();
+    const asWindow = document.documentElement.dataset.layout === "window";
+    if (e.key === "Escape" && !asWindow) void closeOverlay();
   });
 }
 

@@ -1,4 +1,5 @@
 import * as acp from "@agentclientprotocol/sdk";
+import { lookServer } from "../lib/live";
 import { spawnAgentProcess } from "./processBridge";
 import type { AgentDriver, AgentSession, AgentUpdate, PromptPart } from "./types";
 
@@ -55,7 +56,12 @@ export const acpDriver: AgentDriver = async (agent, cwd, handlers) => {
       },
       clientInfo: CLIENT_INFO,
     });
-    const created = await conn.agent.request("session/new", { cwd, mcpServers: [] });
+    // Squint's `look` tool lets the agent see the selected region live.
+    const look = await lookServer().catch(() => null);
+    const mcpServers: acp.McpServer[] = look
+      ? [{ name: "squint", command: look.command, args: look.args, env: [] }]
+      : [];
+    const created = await conn.agent.request("session/new", { cwd, mcpServers });
     sessionId = created.sessionId;
 
     const supportsImages = Boolean(init.agentCapabilities?.promptCapabilities?.image);
