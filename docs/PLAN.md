@@ -51,7 +51,10 @@ hotkey (GNOME custom shortcut → `squint --capture`)
 
 ### 2. Live image work
 
-- [ ] Squint's own MCP server passed to the agent: `annotate`, `highlight_region`, `show_image`
+- [x] Live view: Watch turns the overlay into a chat window and streams the region; each message carries a fresh frame ([#2](https://github.com/koshikraj/squint/issues/2))
+- [x] Squint's own MCP server passed to the agent, starting with `look` (the region as it is now)
+- [ ] Record a clip of the region and send key frames ([#3](https://github.com/koshikraj/squint/issues/3))
+- [ ] More MCP tools: `annotate`, `highlight_region`, `show_image`
 - [ ] Agent annotations render as an editable layer over the selection, with undo
 - [ ] Copy or save the edited image
 
