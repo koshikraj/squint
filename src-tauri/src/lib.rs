@@ -1,6 +1,8 @@
 mod agent;
 mod capture;
 #[cfg(target_os = "linux")]
+mod mcp;
+#[cfg(target_os = "linux")]
 mod live;
 #[cfg(target_os = "linux")]
 pub mod screencast;
@@ -14,6 +16,9 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, RunEvent};
 
 use crate::{agent::Agents, capture::CaptureState};
+
+#[cfg(target_os = "linux")]
+pub use mcp::serve_look;
 
 /// Takes a screenshot and opens the overlay on it. The overlay window shows
 /// itself once the screenshot has loaded (see `windows::show_overlay`).
@@ -125,6 +130,7 @@ pub fn run() {
             live::live_start,
             live::live_look,
             live::live_stop,
+            mcp::look_server,
             agent::agent_spawn,
             agent::agent_write,
             agent::agent_kill,
