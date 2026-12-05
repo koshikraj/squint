@@ -21,7 +21,11 @@ pub fn show_settings(app: &AppHandle) {
 pub fn show_overlay_window(app: &AppHandle) {
     if let Some(w) = window(app, OVERLAY) {
         let _ = w.set_decorations(false);
-        let _ = w.set_resizable(false);
+        // GNOME won't fullscreen a fixed-size window that isn't already
+        // screen-sized, so the overlay must stay resizable (it shows as a plain
+        // 800×600 window otherwise). Undo the chat window's minimum size too.
+        let _ = w.set_resizable(true);
+        let _ = w.set_min_size(None::<tauri::LogicalSize<f64>>);
         let _ = w.set_skip_taskbar(true);
         let _ = w.set_always_on_top(true);
         let _ = w.set_fullscreen(true);
