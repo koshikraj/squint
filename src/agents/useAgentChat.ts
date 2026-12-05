@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatItem, ChatStatus } from "../chat/types";
 import type { Crop } from "../lib/capture";
+import type { LiveFrame } from "../lib/live";
 import type {
   AgentConfig,
   AgentDriver,
@@ -53,13 +54,15 @@ type Options = {
   /** The selected image. A new crop starts a fresh session. */
   crop: Crop | null;
   driver: AgentDriver;
+  /** While live view is on: the region as it looks now, sent with each message. */
+  liveFrame?: (() => Promise<LiveFrame>) | null;
 };
 
 /**
  * Runs one chat with an agent about one selection: starts the agent session,
  * sends the image with the first message, and turns updates into chat items.
  */
-export function useAgentChat({ agent, crop, driver }: Options) {
+export function useAgentChat({ agent, crop, driver, liveFrame }: Options) {
   const [items, setItems] = useState<ChatItem[]>([]);
   const [status, setStatus] = useState<ChatStatus>("connecting");
   const statusRef = useRef(status);
@@ -77,6 +80,8 @@ export function useAgentChat({ agent, crop, driver }: Options) {
   const pending = useRef(new Map<string, (optionId: string | null) => void>());
   const agentRef = useRef(agent);
   agentRef.current = agent;
+  const liveRef = useRef(liveFrame);
+  liveRef.current = liveFrame;
 
   const notice = useCallback((text: string, tone: "error" | "info") => {
     setItems((prev) => [...prev, { kind: "notice", id: nextId("n"), text, tone }]);
@@ -94,7 +99,20 @@ export function useAgentChat({ agent, crop, driver }: Options) {
       if (!s || !c) return;
       setStatus("thinking");
       const parts: PromptPart[] = [];
-      if (!imageSent.current) {
+      const live = liveRef.current ? await liveRef.current().catch(() => null) : null;
+      if (live) {
+        // Live view: send the region as it looks now, every time.
+        imageSent.current = true;
+        if (s.supportsImages) {
+          parts.push({ type: "image", base64: live.base64, mimeType: "image/png" });
+        }
+        parts.push({ type: "file", path: live.path, name: "live-region.png", mimeType: "image/png" });
+        const at = new Date(live.takenAt || Date.now()).toLocaleTimeString();
+        parts.push({
+          type: "text",
+          text: `${text}\n\n(Context: this is about the part of my screen I selected. The attached image shows it live, as of ${at}, and is saved at ${live.path}. You can call the \`look\` tool to see it again after you change something.)`,
+        });
+      } else if (!imageSent.current) {
         imageSent.current = true;
         if (s.supportsImages) {
           parts.push({ type: "image", base64: c.base64, mimeType: "image/png" });
@@ -219,7 +237,7 @@ export function useAgentChat({ agent, crop, driver }: Options) {
     );
   }, []);
 
-  return { items, status, send, stop, answer };
+  return { items, status, send, stop, answer, notice };
 }
 
 function message(err: unknown): string {
