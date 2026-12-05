@@ -1,6 +1,8 @@
 mod agent;
 mod capture;
 #[cfg(target_os = "linux")]
+mod live;
+#[cfg(target_os = "linux")]
 pub mod screencast;
 mod shell_env;
 mod shortcut;
@@ -27,7 +29,9 @@ pub fn start_capture(app: &AppHandle) {
             *busy = true;
         }
 
-        // The overlay must be gone before the screenshot is taken.
+        // A new capture replaces any live view, and the overlay must be gone
+        // before the screenshot is taken.
+        live::stop(&app);
         if windows::overlay_visible(&app) {
             windows::hide_overlay_window(&app);
             tokio::time::sleep(Duration::from_millis(180)).await;
@@ -87,6 +91,7 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::default().build())
         .manage(CaptureState::default())
         .manage(Agents::default())
+        .manage(live::LiveState::default())
         .setup(|app| {
             tray::create(app.handle())?;
             shortcut::refresh(app.handle());
@@ -113,6 +118,9 @@ pub fn run() {
             capture::crop_capture,
             capture::capture_permission,
             capture::request_capture_permission,
+            live::live_start,
+            live::live_look,
+            live::live_stop,
             agent::agent_spawn,
             agent::agent_write,
             agent::agent_kill,
