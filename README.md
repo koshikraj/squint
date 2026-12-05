@@ -49,6 +49,15 @@ The settings window opens on launch.
 
 Then press the shortcut anywhere, drag over something and ask.
 
+## Watch live
+
+Press **Watch** in the chat to let the agent see the region as it is now, not just the frozen screenshot. The overlay turns into a normal chat window you can move aside, and you can keep using the app underneath.
+
+- Each message you send carries a fresh picture of the region.
+- The agent also gets a `look` tool (Squint's own MCP server, `squint --mcp-look`), so it can check the region again after it changes something.
+- Squint keeps screen sharing on while watching, so GNOME's screen-sharing icon stays visible. Frames are saved only when the region changes, at most 4 a second.
+- Press **Watching** to stop, or close the chat window.
+
 ## Preview the UI in a browser
 
 `npm run dev` also serves the UI with a pretend agent and a sample screenshot, which is handy for design work:
@@ -82,6 +91,8 @@ cd src-tauri && cargo build --example grab_frame && systemd-run --user --scope -
 | --- | --- | --- |
 | Capture | `src-tauri/src/capture.rs` | Captures the screen (silently when it can), crops selections, checks the one-time permission |
 | Silent capture | `src-tauri/src/screencast.rs` | One frame from a short screen-share session, read with GStreamer |
+| Live view | `src-tauri/src/live.rs` | Keeps the screen share open and saves the region whenever it changes |
+| `look` tool | `src-tauri/src/mcp.rs` | MCP server agents start to see the live region |
 | Agent processes | `src-tauri/src/agent.rs` | Starts agents in their own process group and streams their stdio to the UI |
 | Shortcut | `src-tauri/src/shortcut.rs` | Adds the GNOME custom shortcut |
 | ACP client | `src/agents/acpDriver.ts` | Speaks ACP to the agent: sessions, prompts with images, tool calls, permissions |
