@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { Squint, type Mood } from "../mascot/Squint";
-import { ChevronIcon, CloseIcon } from "../ui/icons";
+import { ChevronIcon, CloseIcon, EyeIcon } from "../ui/icons";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
 import type { ChatItem, ChatStatus } from "./types";
@@ -9,9 +9,17 @@ import "./chat.css";
 
 export type AgentOption = { id: string; name: string };
 
+/** Whether the agent sees the region live: off, being set up, or on. */
+export type WatchState = "off" | "starting" | "on";
+
 type Props = {
-  style: CSSProperties;
-  origin: string;
+  /** `floating` sits beside the selection; `window` fills a chat window. */
+  layout: "floating" | "window";
+  style?: CSSProperties;
+  origin?: string;
+  watch: WatchState;
+  onWatch: () => void;
+  onStopWatching: () => void;
   agents: AgentOption[];
   agentId: string;
   items: ChatItem[];
@@ -33,6 +41,7 @@ export function ChatBubble(props: Props) {
   return (
     <section
       className="bubble"
+      data-layout={props.layout}
       style={{ ...props.style, transformOrigin: props.origin }}
       data-no-select
       aria-label={`Chat with ${agentName}`}
@@ -44,14 +53,21 @@ export function ChatBubble(props: Props) {
           mood={mood}
           onSwitch={props.onSwitchAgent}
         />
-        <button
-          type="button"
-          className="icon-button"
-          onClick={props.onClose}
-          aria-label="Close"
-        >
-          <CloseIcon />
-        </button>
+        <div className="bubble-header-actions">
+          <WatchButton
+            watch={props.watch}
+            onWatch={props.onWatch}
+            onStop={props.onStopWatching}
+          />
+          <button
+            type="button"
+            className="icon-button"
+            onClick={props.onClose}
+            aria-label="Close"
+          >
+            <CloseIcon />
+          </button>
+        </div>
       </header>
 
       {items.length === 0 && status !== "thinking" ? (
@@ -93,6 +109,47 @@ export function ChatBubble(props: Props) {
         onStop={props.onStop}
       />
     </section>
+  );
+}
+
+/**
+ * Starts or stops live view. While on, it says so plainly, because Squint is
+ * sharing the screen with the agent.
+ */
+function WatchButton({
+  watch,
+  onWatch,
+  onStop,
+}: {
+  watch: WatchState;
+  onWatch: () => void;
+  onStop: () => void;
+}) {
+  if (watch === "on") {
+    return (
+      <button
+        type="button"
+        className="watch-pill"
+        data-on=""
+        onClick={onStop}
+        title="Stop sharing the region with the agent"
+      >
+        <span className="watch-dot" aria-hidden="true" />
+        Watching
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="watch-pill"
+      onClick={onWatch}
+      disabled={watch === "starting"}
+      title="Let the agent see this region live"
+    >
+      <EyeIcon size={16} />
+      {watch === "starting" ? "Starting" : "Watch"}
+    </button>
   );
 }
 

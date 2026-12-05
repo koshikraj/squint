@@ -29,6 +29,68 @@
   padding: var(--s3) var(--s3) var(--s2) var(--s3);
 }
 
+/* In its own window the bubble fills the window instead of floating. */
+.bubble[data-layout="window"] {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+}
+
+.bubble-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+/* Watch toggle */
+
+.watch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--mist);
+  color: var(--ink);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  font-weight: 500;
+}
+
+.watch-pill:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mist), var(--ink) 7%);
+}
+
+.watch-pill:disabled {
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.watch-pill[data-on] {
+  background: var(--pop-tint);
+}
+
+.watch-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--pop);
+  animation: watch-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes watch-pulse {
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--pop) 25%, transparent);
+  }
+}
+
 /* Agent switcher */
 
 .switcher {
