@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type { ComponentProps, PointerEvent as ReactPointerEvent } from "react";
 import {
   closeOverlay,
   cropCapture,
@@ -7,10 +7,19 @@ import {
   watchCaptures,
   type Capture,
   type Crop,
+  type PixelRect,
 } from "../lib/capture";
+import {
+  lookLive,
+  onLiveStopped,
+  onOverlayDismissed,
+  overlayAsWindow,
+  startLive,
+  stopLive,
+} from "../lib/live";
 import { isTauri } from "../lib/platform";
 import { Squint } from "../mascot/Squint";
-import { ChatBubble } from "../chat/ChatBubble";
+import { ChatBubble, type WatchState } from "../chat/ChatBubble";
 import { acpDriver } from "../agents/acpDriver";
 import { mockDriver } from "../agents/mockAgent";
 import { useAgentChat } from "../agents/useAgentChat";
@@ -40,13 +49,28 @@ export function Overlay() {
   const [crop, setCrop] = useState<Crop | null>(null);
   const [settings] = useSettings();
   const [agentId, setAgentId] = useState<string | null>(null);
+  // `window`: the overlay became a movable chat window so the agent can watch live.
+  const [layout, setLayout] = useState<"floating" | "window">("floating");
+  const [watch, setWatch] = useState<WatchState>("off");
+  const pixelRect = useRef<PixelRect | null>(null);
   const view = useViewSize();
   useTheme(settings.theme);
 
   const agents = settings.agents;
   const agent =
     agents.find((a) => a.id === (agentId ?? settings.defaultAgentId)) ?? agents[0];
-  const chat = useAgentChat({ agent, crop, driver: isTauri ? acpDriver : mockDriver });
+  const chat = useAgentChat({
+    agent,
+    crop,
+    driver: isTauri ? acpDriver : mockDriver,
+    liveFrame: watch === "on" && crop ? () => lookLive(crop) : null,
+  });
+  const notice = chat.notice;
+
+  useEffect(() => {
+    if (layout === "window") document.documentElement.dataset.layout = "window";
+    else delete document.documentElement.dataset.layout;
+  }, [layout]);
 
   // Bumped whenever a selection, capture or the overlay itself goes away, so a
   // crop that finishes late can't replace a newer one or start a hidden chat.
@@ -58,7 +82,41 @@ export function Overlay() {
     setSelection(null);
     setCrop(null);
     setError(null);
+    setWatch("off");
+    setLayout("floating");
+    void stopLive();
   }, []);
+
+  useEffect(() => onOverlayDismissed(reset), [reset]);
+
+  useEffect(
+    () =>
+      onLiveStopped((reason) => {
+        setWatch("off");
+        if (reason) notice(`Live view ended. ${reason}`, "info");
+      }),
+    [notice],
+  );
+
+  const startWatching = async () => {
+    if (!capture || !pixelRect.current) return;
+    setWatch("starting");
+    try {
+      await startLive(capture, pixelRect.current);
+      await overlayAsWindow();
+      setLayout("window");
+      setWatch("on");
+    } catch (err) {
+      setWatch("off");
+      notice(`Couldn't start live view. ${String(err)}`, "error");
+    }
+  };
+
+  const stopWatching = async () => {
+    await stopLive();
+    setWatch("off");
+    notice("Stopped watching. The agent now only sees what you send.", "info");
+  };
 
   useEffect(
     () =>
@@ -82,11 +140,12 @@ export function Overlay() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      // In its own window the chat stays open while you work elsewhere.
+      if (e.key === "Escape" && layout === "floating") close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [close]);
+  }, [close, layout]);
 
   const toPoint = (e: ReactPointerEvent): Point => ({ x: e.clientX, y: e.clientY });
 
@@ -114,13 +173,15 @@ export function Overlay() {
     const gen = selectionGen.current;
     const sx = capture.width / rootRef.current.clientWidth;
     const sy = capture.height / rootRef.current.clientHeight;
+    const px = {
+      x: Math.round(rect.x * sx),
+      y: Math.round(rect.y * sy),
+      width: Math.round(rect.w * sx),
+      height: Math.round(rect.h * sy),
+    };
+    pixelRect.current = px;
     try {
-      const result = await cropCapture(capture, {
-        x: Math.round(rect.x * sx),
-        y: Math.round(rect.y * sy),
-        width: Math.round(rect.w * sx),
-        height: Math.round(rect.h * sy),
-      });
+      const result = await cropCapture(capture, px);
       if (gen === selectionGen.current) setCrop(result);
     } catch (err) {
       if (gen === selectionGen.current) setError(`Couldn't save the selection. ${String(err)}`);
@@ -128,6 +189,25 @@ export function Overlay() {
   };
 
   const active = drag ? rectFromDrag(drag.start, drag.current) : selection;
+
+  const bubbleProps = {
+    agents,
+    agentId: agent.id,
+    items: chat.items,
+    status: chat.status,
+    watch,
+    onWatch: () => void startWatching(),
+    onStopWatching: () => void stopWatching(),
+    onSwitchAgent: setAgentId,
+    onSend: chat.send,
+    onStop: chat.stop,
+    onAnswer: chat.answer,
+    onClose: close,
+  };
+
+  if (layout === "window") {
+    return <ChatBubble layout="window" {...bubbleProps} />;
+  }
 
   return (
     <div
@@ -178,17 +258,7 @@ export function Overlay() {
         </div>
       )}
 
-      {selection && !drag && (
-        <Chat
-          selection={selection}
-          view={view}
-          agents={agents}
-          agentId={agent.id}
-          chat={chat}
-          onSwitchAgent={setAgentId}
-          onClose={close}
-        />
-      )}
+      {selection && !drag && <Chat selection={selection} view={view} bubble={bubbleProps} />}
     </div>
   );
 }
@@ -196,15 +266,11 @@ export function Overlay() {
 type ChatProps = {
   selection: Rect;
   view: Size;
-  agents: { id: string; name: string }[];
-  agentId: string;
-  chat: ReturnType<typeof useAgentChat>;
-  onSwitchAgent: (id: string) => void;
-  onClose: () => void;
+  bubble: Omit<ComponentProps<typeof ChatBubble>, "layout" | "style" | "origin">;
 };
 
 /** The chat bubble placed beside the selection, joined to it by thought dots. */
-function Chat({ selection, view, agents, agentId, chat, onSwitchAgent, onClose }: ChatProps) {
+function Chat({ selection, view, bubble: bubbleProps }: ChatProps) {
   const maxHeight = Math.min(560, Math.round(view.h * 0.7));
   const bubble = { w: BUBBLE_WIDTH, h: maxHeight };
   const p = placeBubble(selection, view, bubble);
@@ -218,17 +284,10 @@ function Chat({ selection, view, agents, agentId, chat, onSwitchAgent, onClose }
         ))}
       </svg>
       <ChatBubble
+        layout="floating"
         style={bubbleStyle(p, maxHeight, view)}
         origin={ORIGINS[p.side]}
-        agents={agents}
-        agentId={agentId}
-        items={chat.items}
-        status={chat.status}
-        onSwitchAgent={onSwitchAgent}
-        onSend={chat.send}
-        onStop={chat.stop}
-        onAnswer={chat.answer}
-        onClose={onClose}
+        {...bubbleProps}
       />
     </>
   );
