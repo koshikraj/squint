@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatItem, ChatStatus } from "../chat/types";
-import type { Crop } from "../lib/capture";
+import { cropDataUrl, type Crop } from "../lib/capture";
 import type { LiveFrame } from "../lib/live";
 import type {
   AgentConfig,
@@ -14,7 +14,7 @@ import type {
 let counter = 0;
 const nextId = (prefix: string) => `${prefix}${++counter}`;
 
-const dirname = (path: string) => path.slice(0, path.lastIndexOf("/")) || "/";
+const basename = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
 /** Folds one agent update into the chat transcript. */
 export function applyUpdate(items: ChatItem[], u: AgentUpdate): ChatItem[] {
@@ -49,34 +49,95 @@ export function applyUpdate(items: ChatItem[], u: AgentUpdate): ChatItem[] {
   return [...items.slice(0, i), next, ...items.slice(i + 1)];
 }
 
+/** One conversation. A new one, or a different agent, starts a fresh session. */
+export type ChatKey = { id: number; cwd: string };
+
 type Options = {
   agent: AgentConfig | null;
-  /** The selected image. A new crop starts a fresh session. */
-  crop: Crop | null;
+  chat: ChatKey | null;
   driver: AgentDriver;
   /** While live view is on: the region as it looks now, sent with each message. */
   liveFrame?: (() => Promise<LiveFrame>) | null;
 };
 
+type Outgoing = { text: string; snaps: Crop[] };
+
 /**
- * Runs one chat with an agent about one selection: starts the agent session,
- * sends the image with the first message, and turns updates into chat items.
+ * Builds one prompt: the live region while watching, then the snaps, then the
+ * message with a note on what is attached and where it is saved.
  */
-export function useAgentChat({ agent, crop, driver, liveFrame }: Options) {
+export function buildPrompt(
+  text: string,
+  {
+    live,
+    snaps,
+    followUp,
+    images,
+  }: {
+    live: LiveFrame | null;
+    snaps: Crop[];
+    /** The agent has already seen images in this session. */
+    followUp: boolean;
+    /** The agent accepts images; otherwise it only gets the file paths. */
+    images: boolean;
+  },
+): PromptPart[] {
+  const parts: PromptPart[] = [];
+  const notes: string[] = [];
+  if (live) {
+    if (images) parts.push({ type: "image", base64: live.base64, mimeType: "image/png" });
+    parts.push({ type: "file", path: live.path, name: "live-region.png", mimeType: "image/png" });
+    const at = new Date(live.takenAt || Date.now()).toLocaleTimeString();
+    notes.push(
+      `The ${snaps.length > 0 ? "first attached image" : "attached image"} shows the part of my screen I'm watching, live as of ${at}, and is saved at ${live.path}. You can call the \`look\` tool to see it again after you change something.`,
+    );
+  }
+  for (const c of snaps) {
+    if (images) parts.push({ type: "image", base64: c.base64, mimeType: "image/png" });
+    parts.push({ type: "file", path: c.path, name: basename(c.path), mimeType: "image/png" });
+  }
+  if (snaps.length > 0) notes.push(snapNote(snaps, followUp || live !== null));
+  parts.push({
+    type: "text",
+    text: notes.length > 0 ? `${text}\n\n(Context: ${notes.join(" ")})` : text,
+  });
+  return parts;
+}
+
+function snapNote(snaps: Crop[], more: boolean): string {
+  const paths = snaps.map((c) => c.path).join(", ");
+  if (snaps.length === 1) {
+    return more
+      ? `I also selected another part of my screen. It is attached and saved at ${paths}.`
+      : `This is about the part of my screen I just selected. The image is attached and saved at ${paths}.`;
+  }
+  return more
+    ? `I also selected ${snaps.length} more parts of my screen. They are attached in order and saved at ${paths}.`
+    : `This is about ${snaps.length} parts of my screen I just selected. The images are attached in order and saved at ${paths}.`;
+}
+
+/**
+ * Runs one chat with an agent: starts the agent session, sends each message
+ * with the snaps that go with it, and turns updates into chat items.
+ */
+export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
   const [items, setItems] = useState<ChatItem[]>([]);
   const [status, setStatus] = useState<ChatStatus>("connecting");
   const statusRef = useRef(status);
   statusRef.current = status;
   // Bumped to restart the agent after it failed to start or stopped.
   const [attempt, setAttempt] = useState(0);
-  const started = useRef<{ crop: Crop | null; agentId?: string; attempt: number }>({
-    crop: null,
+  const started = useRef<{ chatId: number | null; agentId?: string; attempt: number }>({
+    chatId: null,
     attempt: 0,
   });
   const session = useRef<AgentSession | null>(null);
-  const cropRef = useRef<Crop | null>(crop);
-  const imageSent = useRef(false);
-  const queue = useRef<string[]>([]);
+  // Snaps this session has been sent, and snaps from an earlier session of the
+  // same chat that the next message sends again.
+  const seen = useRef<Crop[]>([]);
+  const resend = useRef<Crop[]>([]);
+  const imagesShown = useRef(false);
+  const queue = useRef<Outgoing[]>([]);
   const pending = useRef(new Map<string, (optionId: string | null) => void>());
   const agentRef = useRef(agent);
   agentRef.current = agent;
@@ -93,38 +154,21 @@ export function useAgentChat({ agent, crop, driver, liveFrame }: Options) {
   }, []);
 
   const runPrompt = useCallback(
-    async (text: string) => {
+    async ({ text, snaps }: Outgoing) => {
       const s = session.current;
-      const c = cropRef.current;
-      if (!s || !c) return;
+      if (!s) return;
       setStatus("thinking");
-      const parts: PromptPart[] = [];
       const live = liveRef.current ? await liveRef.current().catch(() => null) : null;
-      if (live) {
-        // Live view: send the region as it looks now, every time.
-        imageSent.current = true;
-        if (s.supportsImages) {
-          parts.push({ type: "image", base64: live.base64, mimeType: "image/png" });
-        }
-        parts.push({ type: "file", path: live.path, name: "live-region.png", mimeType: "image/png" });
-        const at = new Date(live.takenAt || Date.now()).toLocaleTimeString();
-        parts.push({
-          type: "text",
-          text: `${text}\n\n(Context: this is about the part of my screen I selected. The attached image shows it live, as of ${at}, and is saved at ${live.path}. You can call the \`look\` tool to see it again after you change something.)`,
-        });
-      } else if (!imageSent.current) {
-        imageSent.current = true;
-        if (s.supportsImages) {
-          parts.push({ type: "image", base64: c.base64, mimeType: "image/png" });
-        }
-        parts.push({ type: "file", path: c.path, name: "selection.png", mimeType: "image/png" });
-        parts.push({
-          type: "text",
-          text: `${text}\n\n(Context: this is about the part of my screen I just selected. The image is attached and saved at ${c.path}.)`,
-        });
-      } else {
-        parts.push({ type: "text", text });
-      }
+      const all = [...resend.current, ...snaps];
+      resend.current = [];
+      const parts = buildPrompt(text, {
+        live,
+        snaps: all,
+        followUp: imagesShown.current,
+        images: s.supportsImages,
+      });
+      seen.current.push(...all);
+      if (live || all.length > 0) imagesShown.current = true;
       try {
         const stop = await s.prompt(parts);
         if (session.current !== s) return;
@@ -140,25 +184,27 @@ export function useAgentChat({ agent, crop, driver, liveFrame }: Options) {
     [notice],
   );
 
-  // A new selection or a different agent starts a new session; a retry
-  // restarts the agent but keeps the conversation and any queued messages.
+  // A new chat or a different agent starts a new session; a retry restarts
+  // the agent but keeps the conversation and any queued messages.
   useEffect(() => {
     const current = agentRef.current;
-    cropRef.current = crop;
-    if (!current || !crop) return;
+    if (!current || !chat) return;
     let alive = true;
     const prev = started.current;
-    const retry = prev.crop === crop && prev.agentId === current.id && prev.attempt !== attempt;
-    started.current = { crop, agentId: current.id, attempt };
+    const sameChat = prev.chatId === chat.id;
+    const retry = sameChat && prev.agentId === current.id && prev.attempt !== attempt;
+    started.current = { chatId: chat.id, agentId: current.id, attempt };
     if (retry) {
       notice(`Starting ${current.name} again…`, "info");
     } else {
       setItems([]);
       queue.current = [];
     }
+    // A new session hasn't seen this chat's snaps yet.
+    resend.current = sameChat ? [...resend.current, ...seen.current] : [];
+    seen.current = [];
+    imagesShown.current = false;
     setStatus("connecting");
-    // A new session hasn't seen the image yet.
-    imageSent.current = false;
 
     const handlers: AgentHandlers = {
       onUpdate: (u) => {
@@ -182,7 +228,7 @@ export function useAgentChat({ agent, crop, driver, liveFrame }: Options) {
       },
     };
 
-    driver(current, dirname(crop.path), handlers)
+    driver(current, chat.cwd, handlers)
       .then(async (s) => {
         if (!alive) return s.close();
         session.current = s;
@@ -203,17 +249,29 @@ export function useAgentChat({ agent, crop, driver, liveFrame }: Options) {
       session.current?.close();
       session.current = null;
     };
-  }, [agent?.id, crop, driver, runPrompt, notice, cancelPermissions, attempt]);
+  }, [agent?.id, chat, driver, runPrompt, notice, cancelPermissions, attempt]);
 
-  /** Sends now, or queues until the agent is ready. After a failure, restarts it. */
+  /**
+   * Sends a message with the snaps that go with it, or queues it until the
+   * agent is ready. After a failure, restarts the agent.
+   */
   const send = useCallback(
-    (text: string) => {
-      setItems((prev) => [...prev, { kind: "user", id: nextId("u"), text }]);
+    (text: string, snaps: Crop[] = []) => {
+      setItems((prev) => [
+        ...prev,
+        {
+          kind: "user",
+          id: nextId("u"),
+          text,
+          images: snaps.length > 0 ? snaps.map(cropDataUrl) : undefined,
+        },
+      ]);
+      const message = { text, snaps };
       if (session.current) {
-        void runPrompt(text);
+        void runPrompt(message);
         return;
       }
-      queue.current.push(text);
+      queue.current.push(message);
       if (statusRef.current === "error") {
         statusRef.current = "connecting";
         setAttempt((a) => a + 1);

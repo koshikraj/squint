@@ -3,7 +3,9 @@ import type { ComponentProps, PointerEvent as ReactPointerEvent } from "react";
 import {
   closeOverlay,
   cropCapture,
+  cropDataUrl,
   revealOverlay,
+  takeSnap,
   watchCaptures,
   type Capture,
   type Crop,
@@ -22,7 +24,7 @@ import { Squint } from "../mascot/Squint";
 import { ChatBubble, type WatchState } from "../chat/ChatBubble";
 import { acpDriver } from "../agents/acpDriver";
 import { mockDriver } from "../agents/mockAgent";
-import { useAgentChat } from "../agents/useAgentChat";
+import { useAgentChat, type ChatKey } from "../agents/useAgentChat";
 import { useSettings, useTheme } from "../settings/settings";
 import {
   isUsableSelection,
@@ -40,6 +42,23 @@ const BUBBLE_WIDTH = 380;
 
 type Drag = { start: Point; current: Point };
 
+/** A selection waiting to be sent to the agent. */
+type Snap = { id: string; crop: Crop };
+
+/** What the overlay showed before a new capture came in for the open chat. */
+type Before = {
+  capture: Capture;
+  selection: Rect | null;
+  crop: Crop | null;
+  pixelRect: PixelRect | null;
+  selectionSnap: string | null;
+};
+
+let chatCount = 0;
+let snapCount = 0;
+
+const dirname = (path: string) => path.slice(0, path.lastIndexOf("/")) || "/";
+
 export function Overlay() {
   const rootRef = useRef<HTMLDivElement>(null);
   const [capture, setCapture] = useState<Capture | null>(null);
@@ -52,7 +71,16 @@ export function Overlay() {
   // `window`: the overlay became a movable chat window so the agent can watch live.
   const [layout, setLayout] = useState<"floating" | "window">("floating");
   const [watch, setWatch] = useState<WatchState>("off");
+  const [chatKey, setChatKey] = useState<ChatKey | null>(null);
+  // Snaps that go with the next message.
+  const [snaps, setSnaps] = useState<Snap[]>([]);
+  // Set while a new capture is being added to the open chat: Esc goes back to it.
+  const [adding, setAdding] = useState<Before | null>(null);
   const pixelRect = useRef<PixelRect | null>(null);
+  // The current selection's snap. A new drag replaces it while it's unsent.
+  const selectionSnap = useRef<string | null>(null);
+  const latest = useRef({ capture, selection, crop, chatKey, watch, adding });
+  latest.current = { capture, selection, crop, chatKey, watch, adding };
   const view = useViewSize();
   useTheme(settings.theme);
 
@@ -61,7 +89,7 @@ export function Overlay() {
     agents.find((a) => a.id === (agentId ?? settings.defaultAgentId)) ?? agents[0];
   const chat = useAgentChat({
     agent,
-    crop,
+    chat: chatKey,
     driver: isTauri ? acpDriver : mockDriver,
     liveFrame: watch === "on" && crop ? () => lookLive(crop) : null,
   });
@@ -71,6 +99,12 @@ export function Overlay() {
     if (layout === "window") document.documentElement.dataset.layout = "window";
     else delete document.documentElement.dataset.layout;
   }, [layout]);
+
+  // Tells the page-wide Esc handler not to close the overlay while adding.
+  useEffect(() => {
+    if (adding) document.documentElement.dataset.adding = "";
+    else delete document.documentElement.dataset.adding;
+  }, [adding]);
 
   // Bumped whenever a selection, capture or the overlay itself goes away, so a
   // crop that finishes late can't replace a newer one or start a hidden chat.
@@ -84,6 +118,10 @@ export function Overlay() {
     setError(null);
     setWatch("off");
     setLayout("floating");
+    setChatKey(null);
+    setSnaps([]);
+    setAdding(null);
+    selectionSnap.current = null;
     void stopLive();
   }, []);
 
@@ -106,6 +144,9 @@ export function Overlay() {
       await overlayAsWindow();
       setLayout("window");
       setWatch("on");
+      // Each message now carries the region live, so its snap isn't needed.
+      const watched = selectionSnap.current;
+      setSnaps((prev) => prev.filter((s) => s.id !== watched));
     } catch (err) {
       setWatch("off");
       notice(`Couldn't start live view. ${String(err)}`, "error");
@@ -122,14 +163,52 @@ export function Overlay() {
     () =>
       watchCaptures(
         (c) => {
-          reset();
-          setAgentId(null);
+          const now = latest.current;
+          if (!now.chatKey || !now.capture) {
+            reset();
+            setAgentId(null);
+            setCapture(c);
+            return;
+          }
+          // A chat is open: this capture is for adding another snap to it.
+          if (now.watch !== "off") notice("Stopped watching to take a new snap.", "info");
+          if (!now.adding) {
+            setAdding({
+              capture: now.capture,
+              selection: now.selection,
+              crop: now.crop,
+              pixelRect: pixelRect.current,
+              selectionSnap: selectionSnap.current,
+            });
+          }
+          selectionGen.current++;
+          selectionSnap.current = null;
+          setDrag(null);
+          setSelection(null);
+          setCrop(null);
+          setError(null);
+          setWatch("off");
+          setLayout("floating");
           setCapture(c);
         },
         (message) => setError(message),
       ),
-    [reset],
+    [reset, notice],
   );
+
+  /** Leaves adding a snap and goes back to the chat as it was. */
+  const goBack = useCallback(() => {
+    const before = latest.current.adding;
+    if (!before) return;
+    selectionGen.current++;
+    pixelRect.current = before.pixelRect;
+    selectionSnap.current = before.selectionSnap;
+    setDrag(null);
+    setCapture(before.capture);
+    setSelection(before.selection);
+    setCrop(before.crop);
+    setAdding(null);
+  }, []);
 
   const close = useCallback(() => {
     reset();
@@ -141,11 +220,13 @@ export function Overlay() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // In its own window the chat stays open while you work elsewhere.
-      if (e.key === "Escape" && layout === "floating") close();
+      if (e.key !== "Escape" || layout !== "floating") return;
+      if (latest.current.adding) goBack();
+      else close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [close, layout]);
+  }, [close, goBack, layout]);
 
   const toPoint = (e: ReactPointerEvent): Point => ({ x: e.clientX, y: e.clientY });
 
@@ -182,13 +263,26 @@ export function Overlay() {
     pixelRect.current = px;
     try {
       const result = await cropCapture(capture, px);
-      if (gen === selectionGen.current) setCrop(result);
+      if (gen !== selectionGen.current) return;
+      setCrop(result);
+      // The first snap starts the chat; later ones join it.
+      setChatKey((k) => k ?? { id: ++chatCount, cwd: dirname(result.path) });
+      const snap = { id: `snap${++snapCount}`, crop: result };
+      const replaced = selectionSnap.current;
+      selectionSnap.current = snap.id;
+      setSnaps((prev) => [...prev.filter((s) => s.id !== replaced), snap]);
+      setAdding(null);
     } catch (err) {
       if (gen === selectionGen.current) setError(`Couldn't save the selection. ${String(err)}`);
     }
   };
 
   const active = drag ? rectFromDrag(drag.start, drag.current) : selection;
+
+  const send = (text: string) => {
+    chat.send(text, snaps.map((s) => s.crop));
+    setSnaps([]);
+  };
 
   const bubbleProps = {
     agents,
@@ -199,10 +293,13 @@ export function Overlay() {
     onWatch: () => void startWatching(),
     onStopWatching: () => void stopWatching(),
     onSwitchAgent: setAgentId,
-    onSend: chat.send,
+    onSend: send,
     onStop: chat.stop,
     onAnswer: chat.answer,
     onClose: close,
+    snaps: snaps.map((s) => ({ id: s.id, src: cropDataUrl(s.crop) })),
+    onSnap: () => void takeSnap(),
+    onRemoveSnap: (id: string) => setSnaps((prev) => prev.filter((s) => s.id !== id)),
   };
 
   if (layout === "window") {
@@ -246,9 +343,11 @@ export function Overlay() {
       {!active && capture && (
         <div className="overlay-hint" data-no-select>
           <Squint size={24} />
-          <span>Drag over anything to ask about it</span>
+          <span>
+            {adding ? "Drag over anything to add it to the chat" : "Drag over anything to ask about it"}
+          </span>
           <kbd>Esc</kbd>
-          <span className="overlay-hint-soft">to close</span>
+          <span className="overlay-hint-soft">{adding ? "to go back" : "to close"}</span>
         </div>
       )}
 
