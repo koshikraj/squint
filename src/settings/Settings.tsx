@@ -308,6 +308,7 @@ function AgentOptions({ agent, installed, catalog, read, onRefresh, onSave }: Op
   let status: string;
   if (reading) status = `Reading options from ${agent.name}…`;
   else if (installed === false && !catalog) status = `Install ${agent.command} to see its options.`;
+  else if (read.status === "failed" && !catalog?.options.length) status = "";
   else if (catalog && catalog.options.length === 0) status = `${agent.name} doesn't offer any options.`;
   else if (catalog) status = "Changes apply to new chats.";
   else status = "";
