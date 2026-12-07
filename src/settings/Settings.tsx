@@ -233,8 +233,9 @@ type ReadState =
 
 /**
  * Reads the options an agent offers: once per command, when settings is on
- * screen and none are saved yet, and again on refresh. It runs whether or not
- * the agent's row is open, so closed rows can sum up its settings.
+ * screen and none are saved yet, and again on refresh or, after a failure,
+ * when settings gets focus back. It runs whether or not the agent's row is
+ * open, so closed rows can sum up its settings.
  */
 function useAgentCatalog(
   agent: AgentConfig,
@@ -276,6 +277,16 @@ function useAgentCatalog(
     void refresh();
     // Reads at most once per command; the refresh button reads again.
   }, [catalog, installed, visible, commandLine]);
+
+  // After a failed read, read again when settings gets focus back, say after
+  // signing in to the agent in a terminal.
+  const failed = read.status === "failed";
+  useEffect(() => {
+    if (!failed) return;
+    const retry = () => void refresh();
+    window.addEventListener("focus", retry);
+    return () => window.removeEventListener("focus", retry);
+  }, [failed, commandLine]);
 
   return [read, refresh];
 }
