@@ -1,5 +1,6 @@
 import * as acp from "@agentclientprotocol/sdk";
 import { lookServer } from "../lib/live";
+import { withTimeout } from "../lib/timeout";
 import {
   applySavedOptions,
   OPTION_CAPABILITIES,
@@ -18,6 +19,12 @@ import type {
 } from "./types";
 
 const CLIENT_INFO = { name: "squint", title: "Squint", version: "0.1.0" };
+
+/**
+ * How long an agent gets to start and open a session when Squint reads its
+ * options. The first run of an `npx` adapter downloads it, which can be slow.
+ */
+const READ_LIMIT_MS = 2 * 60_000;
 
 /**
  * Connects to an agent process over the Agent Client Protocol. Without
@@ -161,10 +168,18 @@ export const acpDriver: AgentDriver = async (agent, cwd, handlers) => {
 export async function readAgentOptions(agent: AgentConfig, cwd: string): Promise<AgentOption[]> {
   const proc = await spawnAgentProcess(agent.command, agent.args, cwd);
   const { conn, initialize, newSession } = connect(proc);
-  try {
+  const read = async () => {
     await initialize();
     const created = await newSession(cwd, []);
     return toAgentOptions(created.configOptions);
+  };
+  try {
+    // Agents are read one at a time, so a stuck one would hold up the rest.
+    return await withTimeout(
+      read(),
+      READ_LIMIT_MS,
+      `${agent.name} didn't answer within 2 minutes, so Squint stopped it.`,
+    );
   } catch (err) {
     throw failure(err, proc, agent);
   } finally {
