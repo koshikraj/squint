@@ -101,6 +101,8 @@ pub fn run() {
             handle_args(app, &argv, true);
         }))
         .plugin(tauri_plugin_store::Builder::default().build())
+        // Opens links from agents' answers in the default browser.
+        .plugin(tauri_plugin_opener::init())
         .manage(CaptureState::default())
         .manage(Agents::default())
         .manage(live::LiveState::default())
