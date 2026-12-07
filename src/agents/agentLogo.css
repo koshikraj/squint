@@ -13,3 +13,13 @@
   font-weight: 600;
   line-height: 1;
 }
+
+:root[data-theme="dark"] .agent-logo[data-mono] {
+  filter: invert(1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .agent-logo[data-mono] {
+    filter: invert(1);
+  }
+}
