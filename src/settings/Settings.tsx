@@ -315,12 +315,13 @@ function AgentOptions({ agent, installed, catalog, read, onRefresh, onSave }: Op
   return (
     <div className="agent-options" aria-busy={reading}>
       {catalog && catalog.options.length > 0 && (
-        <div className="option-grid">
+        <div className="option-pills">
           {catalog.options.map((option) => (
-            <OptionField
+            <OptionPill
               key={option.id}
               option={option}
               value={shownValue(option, agent.options)}
+              changed={isChanged(option, agent.options)}
               onChange={(v) => save(option, v)}
             />
           ))}
@@ -387,19 +388,27 @@ function AgentCommand({ agent, onChange }: { agent: AgentConfig; onChange: (agen
   );
 }
 
-function OptionField({
+/**
+ * One option as a pill, such as "Model  Opus ▾". A pick-one option keeps a
+ * real select laid over the pill, so the keyboard and the system's own list
+ * still work; the pill shows the choice at its natural width. Pills tinted
+ * pink differ from the agent's default.
+ */
+function OptionPill({
   option,
   value,
+  changed,
   onChange,
 }: {
   option: AgentOption;
   value: string | boolean;
+  changed: boolean;
   onChange: (value: string | boolean) => void;
 }) {
   if (option.type === "boolean") {
     return (
-      <label className="option-field option-switch" title={option.description}>
-        <span>{option.name}</span>
+      <label className="option-pill" data-changed={changed ? "" : undefined} title={option.description}>
+        <span className="option-pill-name">{option.name}</span>
         <input
           type="checkbox"
           role="switch"
@@ -412,12 +421,14 @@ function OptionField({
   // Mark the agent's own default, unless the name already says so.
   const label = (c: AgentOptionChoice) =>
     c.value === option.current && !/default/i.test(c.name) ? `${c.name} (default)` : c.name;
-  const groups = groupChoices(option.choices);
+  const shown = option.choices.find((c) => c.value === value)?.name ?? String(value);
   return (
-    <label className="option-field" title={option.description}>
-      <span>{option.name}</span>
-      <select value={String(value)} onChange={(e) => onChange(e.target.value)}>
-        {groups.map(([group, choices]) =>
+    <label className="option-pill" data-changed={changed ? "" : undefined} title={option.description}>
+      <span className="option-pill-name">{option.name}</span>
+      <span className="option-pill-value">{shown}</span>
+      <ChevronIcon size={14} />
+      <select value={String(value)} onChange={(e) => onChange(e.target.value)} aria-label={option.name}>
+        {groupChoices(option.choices).map(([group, choices]) =>
           group ? (
             <optgroup key={group} label={group}>
               {choices.map((c) => (
