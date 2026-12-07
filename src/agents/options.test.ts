@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type * as acp from "@agentclientprotocol/sdk";
-import { applySavedOptions, shownValue, toAgentOptions, type AgentOption } from "./options";
+import {
+  applySavedOptions,
+  isChanged,
+  optionSummary,
+  shownName,
+  shownValue,
+  toAgentOptions,
+  type AgentOption,
+} from "./options";
 
 const fromAgent: acp.SessionConfigOption[] = [
   {
@@ -68,6 +76,38 @@ describe("shownValue", () => {
   it("falls back to the agent's own value when the saved one is gone", () => {
     expect(shownValue(model, { model: "retired" })).toBe("opus");
     expect(shownValue(model, undefined)).toBe("opus");
+  });
+});
+
+describe("shownName and isChanged", () => {
+  const [model, , fast] = toAgentOptions(fromAgent);
+
+  it("names the value the way the agent does", () => {
+    expect(shownName(model, { model: "sonnet" })).toBe("Sonnet");
+    expect(shownName(fast, undefined)).toBe("Off");
+  });
+
+  it("tells a saved change from the agent's default", () => {
+    expect(isChanged(model, { model: "sonnet" })).toBe(true);
+    expect(isChanged(model, { model: "opus" })).toBe(false);
+    expect(isChanged(model, { model: "retired" })).toBe(false);
+  });
+});
+
+describe("optionSummary", () => {
+  it("shows the model and effort, then the switches that are on", () => {
+    const options = toAgentOptions(fromAgent);
+    expect(optionSummary(options, undefined)).toBe("Opus · High");
+    expect(optionSummary(options, { model: "sonnet", fast: true })).toBe("Sonnet · High · Fast mode");
+  });
+
+  it("falls back to the first two pick-one options when the agent doesn't say which is the model", () => {
+    const options = [select("a", "1", ["1"]), select("b", "2", ["2"]), select("c", "3", ["3"])];
+    expect(optionSummary(options, undefined)).toBe("1 · 2");
+  });
+
+  it("is empty for an agent with no options", () => {
+    expect(optionSummary([], undefined)).toBe("");
   });
 });
 
