@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { Squint, type Mood } from "../mascot/Squint";
-import { ChevronIcon, CloseIcon, EyeIcon } from "../ui/icons";
+import { CameraIcon, ChevronIcon, CloseIcon, EyeIcon } from "../ui/icons";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
-import type { ChatItem, ChatStatus } from "./types";
+import type { ChatItem, ChatStatus, SnapThumb } from "./types";
 import "./chat.css";
 
 export type AgentOption = { id: string; name: string };
@@ -29,6 +29,11 @@ type Props = {
   onStop: () => void;
   onAnswer: (permissionId: string, optionId: string) => void;
   onClose: () => void;
+  /** Snaps that go with the next message. */
+  snaps?: SnapThumb[];
+  /** Takes another snap to add to this chat. */
+  onSnap?: () => void;
+  onRemoveSnap?: (id: string) => void;
 };
 
 const SUGGESTIONS = ["What is this?", "Explain this", "Extract the text", "Find the bug"];
@@ -54,6 +59,17 @@ export function ChatBubble(props: Props) {
           onSwitch={props.onSwitchAgent}
         />
         <div className="bubble-header-actions">
+          {props.onSnap && (
+            <button
+              type="button"
+              className="icon-button"
+              onClick={props.onSnap}
+              aria-label="Add a snap"
+              title="Add another part of the screen to this chat"
+            >
+              <CameraIcon />
+            </button>
+          )}
           <WatchButton
             watch={props.watch}
             onWatch={props.onWatch}
@@ -99,6 +115,10 @@ export function ChatBubble(props: Props) {
         />
       )}
 
+      {props.snaps && props.snaps.length > 0 && (
+        <SnapTray snaps={props.snaps} onRemove={props.onRemoveSnap} />
+      )}
+
       <Composer
         busy={status === "thinking"}
         placeholder={
@@ -112,6 +132,34 @@ export function ChatBubble(props: Props) {
         onStop={props.onStop}
       />
     </section>
+  );
+}
+
+/** The snaps that will go with the next message, each with a remove button. */
+function SnapTray({
+  snaps,
+  onRemove,
+}: {
+  snaps: SnapThumb[];
+  onRemove?: (id: string) => void;
+}) {
+  return (
+    <ul className="snap-tray" aria-label="Snaps to send">
+      {snaps.map((snap, i) => (
+        <li key={snap.id} className="snap-chip">
+          <img className="snap-thumb" src={snap.src} alt={`Snap ${i + 1}`} />
+          {onRemove && (
+            <button
+              type="button"
+              onClick={() => onRemove(snap.id)}
+              aria-label={`Remove snap ${i + 1}`}
+            >
+              <CloseIcon size={12} />
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 
