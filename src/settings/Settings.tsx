@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AgentLogo } from "../agents/AgentLogo";
 import { PRESET_AGENTS } from "../agents/presets";
 import type { AgentConfig } from "../agents/types";
 import {
@@ -129,6 +130,7 @@ function AgentRow({ agent, isDefault, onMakeDefault, onChange, onRemove }: RowPr
           checked={isDefault}
           onChange={onMakeDefault}
         />
+        <AgentLogo agent={agent} size={22} />
         <span className="agent-name">{agent.name}</span>
         {isDefault && <span className="agent-badge">Default</span>}
       </label>

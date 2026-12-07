@@ -1,0 +1,15 @@
+.agent-logo {
+  flex: none;
+  display: block;
+  border-radius: 28%;
+}
+
+.agent-logo-letter {
+  display: grid;
+  place-items: center;
+  background: var(--pop-tint);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1;
+}
