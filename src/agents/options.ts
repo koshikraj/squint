@@ -90,8 +90,15 @@ export async function applySavedOptions(
   let live = initial;
   for (const id of initial.map((o) => o.id)) {
     const value = saved[id];
+    if (value === undefined) continue;
     const option = live.find((o) => o.id === id);
-    if (value === undefined || !option || option.current === value) continue;
+    if (!option) {
+      // An earlier change took it away, as Claude Code does with fast mode on Haiku.
+      const name = initial.find((o) => o.id === id)?.name ?? id;
+      notes.push(`${name} isn't available with the other options picked for this agent, so it was skipped.`);
+      continue;
+    }
+    if (option.current === value) continue;
     if (!accepts(option, value)) {
       notes.push(`${option.name} "${String(value)}" isn't available any more, so the agent's own setting is used.`);
       continue;

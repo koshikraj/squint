@@ -96,6 +96,20 @@ describe("applySavedOptions", () => {
     expect(notes[0]).toContain('effort "ultra"');
   });
 
+  it("notes an option that an earlier change took away", async () => {
+    const fast: AgentOption = { id: "fast", name: "Fast mode", type: "boolean", current: false };
+    const initial = [select("model", "opus", ["opus", "haiku"]), fast];
+    const calls: string[] = [];
+    const notes = await applySavedOptions({ model: "haiku", fast: true }, initial, async (o, v) => {
+      calls.push(`${o.id}=${String(v)}`);
+      return [select("model", "haiku", ["opus", "haiku"])];
+    });
+    expect(calls).toEqual(["model=haiku"]);
+    expect(notes).toEqual([
+      "Fast mode isn't available with the other options picked for this agent, so it was skipped.",
+    ]);
+  });
+
   it("notes a change the agent refused and carries on", async () => {
     const initial = [select("model", "opus", ["opus", "sonnet"]), select("effort", "high", ["low", "high"])];
     const notes = await applySavedOptions({ model: "sonnet", effort: "low" }, initial, async (o) => {
