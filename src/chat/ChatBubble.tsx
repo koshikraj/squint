@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
+import { AgentLogo, type AgentIdentity } from "../agents/AgentLogo";
 import { Squint, type Mood } from "../mascot/Squint";
 import { CameraIcon, ChevronIcon, CloseIcon, EyeIcon, SettingsIcon } from "../ui/icons";
 import { Composer } from "./Composer";
@@ -7,7 +8,7 @@ import { MessageList } from "./MessageList";
 import type { ChatItem, ChatStatus, SnapThumb } from "./types";
 import "./chat.css";
 
-export type AgentOption = { id: string; name: string };
+export type AgentOption = AgentIdentity;
 
 /** Whether the agent sees the region live: off, being set up, or on. */
 export type WatchState = "off" | "starting" | "on";
@@ -243,7 +244,14 @@ function AgentSwitcher({ agents, agentId, mood, onSwitch, onOpenSettings }: Swit
         onClick={() => setOpen((o) => !o)}
         disabled={!hasMenu}
       >
-        <Squint size={26} mood={mood} />
+        <span className="switcher-avatar">
+          <Squint size={26} mood={mood} />
+          {current && (
+            <span className="switcher-badge">
+              <AgentLogo agent={current} size={14} />
+            </span>
+          )}
+        </span>
         <span>{current?.name ?? "Pick an agent"}</span>
         {hasMenu && <ChevronIcon size={16} />}
       </button>
@@ -260,6 +268,7 @@ function AgentSwitcher({ agents, agentId, mood, onSwitch, onOpenSettings }: Swit
                   if (a.id !== agentId) onSwitch(a.id);
                 }}
               >
+                <AgentLogo agent={a} size={18} />
                 {a.name}
               </button>
             </li>
