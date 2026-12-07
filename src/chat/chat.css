@@ -429,3 +429,26 @@
 .tail circle:nth-child(3) {
   animation-delay: 80ms;
 }
+
+/* Snaps sent with a message */
+
+.snap-thumb {
+  display: block;
+  height: 56px;
+  width: auto;
+  max-width: 112px;
+  object-fit: cover;
+  border: var(--edge);
+  border-radius: 12px;
+  background: var(--mist);
+}
+
+.msg-snaps {
+  align-self: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 85%;
+  margin-bottom: calc(var(--s2) - var(--s3));
+}

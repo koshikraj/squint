@@ -13,7 +13,13 @@ export type PermissionChoice = {
 export type ToolStatus = "pending" | "in_progress" | "completed" | "failed";
 
 export type ChatItem =
-  | { kind: "user"; id: string; text: string }
+  | {
+      kind: "user";
+      id: string;
+      text: string;
+      /** Thumbnails of the snaps sent with this message. */
+      images?: string[];
+    }
   | { kind: "agent"; id: string; text: string }
   | {
       kind: "tool";
@@ -34,3 +40,6 @@ export type ChatItem =
 
 /** What the agent connection is doing right now. */
 export type ChatStatus = "connecting" | "ready" | "thinking" | "error";
+
+/** A snap waiting to be sent with the next message. */
+export type SnapThumb = { id: string; src: string };

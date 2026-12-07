@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Squint } from "../mascot/Squint";
@@ -33,9 +33,16 @@ export function MessageList({ items, status, agentName, onAnswer }: Props) {
         switch (item.kind) {
           case "user":
             return (
-              <p key={item.id} className="msg-user">
-                {item.text}
-              </p>
+              <Fragment key={item.id}>
+                {item.images && item.images.length > 0 && (
+                  <div className="msg-snaps">
+                    {item.images.map((src, i) => (
+                      <img key={i} className="snap-thumb" src={src} alt={`Snap ${i + 1}`} />
+                    ))}
+                  </div>
+                )}
+                <p className="msg-user">{item.text}</p>
+              </Fragment>
             );
           case "agent":
             return (
