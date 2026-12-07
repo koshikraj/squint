@@ -1,4 +1,5 @@
-import type { AgentDriver, AgentSession, StopReason } from "./types";
+import type { AgentOption } from "./options";
+import type { AgentConfig, AgentDriver, AgentSession, StopReason } from "./types";
 
 const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
 
@@ -84,3 +85,33 @@ export const mockDriver: AgentDriver = async (_agent, _cwd, handlers) => {
   };
   return session;
 };
+
+const pick = (id: string, name: string, current: string, values: string[], category?: string): AgentOption => ({
+  id,
+  name,
+  category,
+  type: "select",
+  current,
+  choices: values.map((value) => ({ value, name: value })),
+});
+
+/** Pretend options for the browser preview, shaped like what the real adapters offer. */
+export async function mockOptions(agent: AgentConfig): Promise<AgentOption[]> {
+  await sleep(900);
+  if (agent.id === "claude-code") {
+    return [
+      pick("model", "Model", "opus", ["default", "opus", "sonnet", "haiku"], "model"),
+      pick("effort", "Effort", "high", ["default", "low", "medium", "high", "xhigh", "max"], "thought_level"),
+      { id: "fast", name: "Fast mode", category: "speed", type: "boolean", current: false },
+      pick("mode", "Mode", "default", ["default", "acceptEdits", "plan", "auto", "bypassPermissions"], "mode"),
+    ];
+  }
+  if (agent.id === "codex") {
+    return [
+      pick("model", "Model", "gpt-6-astra", ["gpt-6.2-sol", "gpt-6-astra", "gpt-6-luna"], "model"),
+      pick("reasoning_effort", "Reasoning effort", "medium", ["low", "medium", "high", "xhigh"], "thought_level"),
+      pick("mode", "Mode", "agent", ["read-only", "workspace-write", "agent", "agent-full-access"], "mode"),
+    ];
+  }
+  return [];
+}
