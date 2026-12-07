@@ -7,6 +7,7 @@ import {
   type AgentOption,
 } from "./options";
 import { spawnAgentProcess, type AgentProcess } from "./processBridge";
+import { signInMessage } from "./signIn";
 import type {
   AgentConfig,
   AgentDriver,
@@ -71,7 +72,9 @@ function connect(proc: AgentProcess, handlers?: AgentHandlers) {
   return { conn, initialize, newSession };
 }
 
-function failure(err: unknown, proc: AgentProcess): Error {
+function failure(err: unknown, proc: AgentProcess, agent: AgentConfig): Error {
+  const signIn = signInMessage(agent, err);
+  if (signIn) return new Error(signIn);
   const detail = proc.stderrTail();
   return new Error(detail ? `${errorText(err)}\n${detail}` : errorText(err));
 }
@@ -147,7 +150,7 @@ export const acpDriver: AgentDriver = async (agent, cwd, handlers) => {
     closing = true;
     conn.close();
     await proc.kill();
-    throw failure(err, proc);
+    throw failure(err, proc, agent);
   }
 };
 
@@ -163,7 +166,7 @@ export async function readAgentOptions(agent: AgentConfig, cwd: string): Promise
     const created = await newSession(cwd, []);
     return toAgentOptions(created.configOptions);
   } catch (err) {
-    throw failure(err, proc);
+    throw failure(err, proc, agent);
   } finally {
     conn.close();
     await proc.kill();
