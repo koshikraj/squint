@@ -74,6 +74,35 @@ export function shownValue(option: AgentOption, saved: SavedOptions | undefined)
   return value !== undefined && accepts(option, value) ? value : option.current;
 }
 
+/** Whether the option shows something other than the agent's own default. */
+export function isChanged(option: AgentOption, saved: SavedOptions | undefined): boolean {
+  return shownValue(option, saved) !== option.current;
+}
+
+/** What the agent calls the value an option shows, such as "Opus 5.5" for `opus`. */
+export function shownName(option: AgentOption, saved: SavedOptions | undefined): string {
+  const value = shownValue(option, saved);
+  if (option.type === "boolean") return value ? "On" : "Off";
+  return option.choices.find((c) => c.value === value)?.name ?? String(value);
+}
+
+/**
+ * A short line for an agent's settings, such as "Opus 5.5 · High · Fast mode":
+ * its model and effort (or its first two pick-one options if it doesn't say
+ * which those are), then the yes/no options that are on.
+ */
+export function optionSummary(options: AgentOption[], saved: SavedOptions | undefined): string {
+  const selects = options.filter((o) => o.type === "select");
+  const known = ["model", "thought_level"]
+    .map((category) => selects.find((o) => o.category === category))
+    .filter((o) => o !== undefined);
+  const parts = (known.length > 0 ? known : selects.slice(0, 2)).map((o) => shownName(o, saved));
+  for (const o of options) {
+    if (o.type === "boolean" && shownValue(o, saved) === true) parts.push(o.name);
+  }
+  return parts.join(" · ");
+}
+
 /**
  * Sets the saved values on a new session, in the order the agent lists its
  * options (the model before its effort, say). Each change can alter the
