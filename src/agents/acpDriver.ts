@@ -1,41 +1,100 @@
 import * as acp from "@agentclientprotocol/sdk";
 import { lookServer } from "../lib/live";
-import { spawnAgentProcess } from "./processBridge";
-import type { AgentDriver, AgentSession, AgentUpdate, PromptPart } from "./types";
+import { withTimeout } from "../lib/timeout";
+import {
+  applySavedOptions,
+  OPTION_CAPABILITIES,
+  toAgentOptions,
+  type AgentOption,
+} from "./options";
+import { spawnAgentProcess, type AgentProcess } from "./processBridge";
+import { NotSignedIn, signInMessage } from "./signIn";
+import type {
+  AgentConfig,
+  AgentDriver,
+  AgentHandlers,
+  AgentSession,
+  AgentUpdate,
+  PromptPart,
+} from "./types";
 
 const CLIENT_INFO = { name: "squint", title: "Squint", version: "0.1.0" };
 
 /**
- * Starts an agent over the Agent Client Protocol: spawns its adapter, runs
- * `initialize` and `session/new`, and maps `session/update` into chat updates.
+ * How long an agent gets to start and open a session when Squint reads its
+ * options. The first run of an `npx` adapter downloads it, which can be slow.
  */
-export const acpDriver: AgentDriver = async (agent, cwd, handlers) => {
-  const proc = await spawnAgentProcess(agent.command, agent.args, cwd);
-  let sessionId: string | null = null;
-  let closing = false;
+const READ_LIMIT_MS = 2 * 60_000;
 
+/**
+ * Connects to an agent process over the Agent Client Protocol. Without
+ * handlers, updates are ignored and permission requests are cancelled.
+ */
+function connect(proc: AgentProcess, handlers?: AgentHandlers) {
+  const state = { sessionId: null as string | null };
   const app = acp
     .client({ name: "squint" })
     .onNotification("session/update", ({ params }) => {
-      if (params.sessionId !== sessionId) return;
+      if (!handlers || params.sessionId !== state.sessionId) return;
       const update = toChatUpdate(params.update);
       if (update) handlers.onUpdate(update);
     })
     .onRequest("session/request_permission", async ({ params }) => {
-      const optionId = await handlers.onPermission({
-        title: params.toolCall.title ?? "Use a tool",
-        choices: params.options.map((o) => ({
-          optionId: o.optionId,
-          name: o.name,
-          kind: o.kind,
-        })),
-      });
+      const optionId = handlers
+        ? await handlers.onPermission({
+            title: params.toolCall.title ?? "Use a tool",
+            choices: params.options.map((o) => ({
+              optionId: o.optionId,
+              name: o.name,
+              kind: o.kind,
+            })),
+          })
+        : null;
       return {
         outcome: optionId ? { outcome: "selected", optionId } : { outcome: "cancelled" },
       };
     });
-
   const conn = app.connect(acp.ndJsonStream(proc.input, proc.output));
+
+  const initialize = () =>
+    conn.agent.request<acp.InitializeResponse, acp.InitializeRequest>("initialize", {
+      protocolVersion: acp.PROTOCOL_VERSION,
+      clientCapabilities: {
+        fs: { readTextFile: false, writeTextFile: false },
+        terminal: false,
+        session: OPTION_CAPABILITIES,
+      },
+      clientInfo: CLIENT_INFO,
+    });
+
+  const newSession = async (cwd: string, mcpServers: acp.McpServer[]) => {
+    const created = await conn.agent.request<acp.NewSessionResponse, acp.NewSessionRequest>(
+      "session/new",
+      { cwd, mcpServers },
+    );
+    state.sessionId = created.sessionId;
+    return created;
+  };
+
+  return { conn, initialize, newSession };
+}
+
+function failure(err: unknown, proc: AgentProcess, agent: AgentConfig): Error {
+  const signIn = signInMessage(agent, err);
+  if (signIn) return new NotSignedIn(signIn);
+  const detail = proc.stderrTail();
+  return new Error(detail ? `${errorText(err)}\n${detail}` : errorText(err));
+}
+
+/**
+ * Starts an agent over the Agent Client Protocol: spawns its adapter, runs
+ * `initialize` and `session/new`, sets the options saved for it, and maps
+ * `session/update` into chat updates.
+ */
+export const acpDriver: AgentDriver = async (agent, cwd, handlers) => {
+  const proc = await spawnAgentProcess(agent.command, agent.args, cwd);
+  let closing = false;
+  const { conn, initialize, newSession } = connect(proc, handlers);
 
   void proc.exited.then((code) => {
     conn.close();
@@ -48,27 +107,35 @@ export const acpDriver: AgentDriver = async (agent, cwd, handlers) => {
   });
 
   try {
-    const init = await conn.agent.request<acp.InitializeResponse, acp.InitializeRequest>("initialize", {
-      protocolVersion: acp.PROTOCOL_VERSION,
-      clientCapabilities: {
-        fs: { readTextFile: false, writeTextFile: false },
-        terminal: false,
-      },
-      clientInfo: CLIENT_INFO,
-    });
+    const init = await initialize();
     // Squint's `look` tool lets the agent see the selected region live.
     const look = await lookServer().catch(() => null);
     const mcpServers: acp.McpServer[] = look
       ? [{ name: "squint", command: look.command, args: look.args, env: [] }]
       : [];
-    const created = await conn.agent.request("session/new", { cwd, mcpServers });
-    sessionId = created.sessionId;
-
-    const supportsImages = Boolean(init.agentCapabilities?.promptCapabilities?.image);
+    const created = await newSession(cwd, mcpServers);
     const id = created.sessionId;
 
+    const notes = await applySavedOptions(
+      agent.options,
+      toAgentOptions(created.configOptions),
+      async (option, value) => {
+        const res = await conn.agent.request<
+          acp.SetSessionConfigOptionResponse,
+          acp.SetSessionConfigOptionRequest
+        >(
+          "session/set_config_option",
+          typeof value === "boolean"
+            ? { sessionId: id, configId: option.id, type: "boolean", value }
+            : { sessionId: id, configId: option.id, value },
+        );
+        return toAgentOptions(res.configOptions);
+      },
+    );
+
     const session: AgentSession = {
-      supportsImages,
+      supportsImages: Boolean(init.agentCapabilities?.promptCapabilities?.image),
+      notes,
       async prompt(parts) {
         const res = await conn.agent.request("session/prompt", {
           sessionId: id,
@@ -90,10 +157,36 @@ export const acpDriver: AgentDriver = async (agent, cwd, handlers) => {
     closing = true;
     conn.close();
     await proc.kill();
-    const detail = proc.stderrTail();
-    throw new Error(detail ? `${errorText(err)}\n${detail}` : errorText(err));
+    throw failure(err, proc, agent);
   }
 };
+
+/**
+ * Starts the agent just long enough to open a session and read the options it
+ * offers (model, effort and so on), then stops it. Sends no prompt.
+ */
+export async function readAgentOptions(agent: AgentConfig, cwd: string): Promise<AgentOption[]> {
+  const proc = await spawnAgentProcess(agent.command, agent.args, cwd);
+  const { conn, initialize, newSession } = connect(proc);
+  const read = async () => {
+    await initialize();
+    const created = await newSession(cwd, []);
+    return toAgentOptions(created.configOptions);
+  };
+  try {
+    // Agents are read one at a time, so a stuck one would hold up the rest.
+    return await withTimeout(
+      read(),
+      READ_LIMIT_MS,
+      `${agent.name} didn't answer within 2 minutes, so Squint stopped it.`,
+    );
+  } catch (err) {
+    throw failure(err, proc, agent);
+  } finally {
+    conn.close();
+    await proc.kill();
+  }
+}
 
 function toContentBlock(part: PromptPart): acp.ContentBlock {
   switch (part.type) {

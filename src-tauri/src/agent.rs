@@ -167,6 +167,19 @@ pub fn agent_kill(state: State<'_, Agents>, id: String) {
 }
 
 /// Whether `command` is an executable path or can be found on PATH.
+/// The folder agents are started in when Squint only reads the options they
+/// offer, kept apart from captures. Created if needed.
+#[tauri::command]
+pub fn options_workdir(app: AppHandle) -> Result<String, String> {
+    let dir = app
+        .path()
+        .app_cache_dir()
+        .map_err(|e| e.to_string())?
+        .join("agent-options");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    Ok(dir.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 pub fn command_exists(command: String) -> bool {
     if command.contains('/') {

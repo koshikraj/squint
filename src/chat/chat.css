@@ -132,7 +132,25 @@
   transform-origin: top left;
 }
 
+.switcher-avatar {
+  position: relative;
+  display: inline-flex;
+}
+
+/* The agent's logo sits on the mascot like a sticker. */
+.switcher-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  padding: 1.5px;
+  border-radius: 7px;
+  background: var(--paper);
+}
+
 .switcher-list button {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
   width: 100%;
   padding: var(--s2) var(--s3);
   border: 0;
@@ -154,9 +172,6 @@
 }
 
 .switcher-list .switcher-settings {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
   color: var(--ink-soft);
 }
 

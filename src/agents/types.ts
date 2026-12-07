@@ -1,4 +1,5 @@
 import type { PermissionChoice, ToolStatus } from "../chat/types";
+import type { SavedOptions } from "./options";
 
 /** An agent the person has set up, started with `command args…`. */
 export type AgentConfig = {
@@ -6,6 +7,10 @@ export type AgentConfig = {
   name: string;
   command: string;
   args: string[];
+  /** Model, effort and other options picked in settings, set on every new session. */
+  options?: SavedOptions;
+  /** The command that signs in to the agent, shown when it says it needs signing in. */
+  signIn?: string;
 };
 
 /** Something the agent reported while working on a prompt. */
@@ -42,6 +47,8 @@ export type StopReason = "end_turn" | "cancelled" | "max_tokens" | "refusal" | s
 export interface AgentSession {
   /** Whether the agent accepts images directly in prompts. */
   readonly supportsImages: boolean;
+  /** Things to tell the person about starting the session, such as a saved option that no longer applies. */
+  readonly notes: string[];
   prompt(parts: PromptPart[]): Promise<StopReason>;
   cancel(): Promise<void>;
   close(): void;

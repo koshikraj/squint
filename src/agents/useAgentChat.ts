@@ -233,6 +233,7 @@ export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
         if (!alive) return s.close();
         session.current = s;
         setStatus("ready");
+        for (const note of s.notes) notice(note, "info");
         while (queue.current.length > 0 && session.current === s) {
           await runPrompt(queue.current.shift()!);
         }

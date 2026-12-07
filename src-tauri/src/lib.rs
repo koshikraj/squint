@@ -143,6 +143,7 @@ pub fn run() {
             agent::agent_write,
             agent::agent_kill,
             agent::command_exists,
+            agent::options_workdir,
             shortcut::shortcut_status,
             shortcut::install_shortcut,
         ])

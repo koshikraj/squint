@@ -118,3 +118,10 @@ export const SettingsIcon = (p: IconProps) => (
     <circle cx="9" cy="17" r="2.2" />
   </Icon>
 );
+
+export const RefreshIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M20.5 12a8.5 8.5 0 1 1-2.5-6l2.5 2.5" />
+    <path d="M20.5 3.5v5h-5" />
+  </Icon>
+);

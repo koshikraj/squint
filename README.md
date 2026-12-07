@@ -10,7 +10,7 @@ Squint is early. It runs on Linux with GNOME on Wayland; macOS is planned. See [
 
 - Ubuntu 24.04 or another GNOME desktop on Wayland
 - Node.js 22+ and Rust (stable)
-- At least one agent, installed and signed in: [Claude Code](https://claude.com/claude-code), Codex CLI, or any ACP agent
+- At least one agent, installed and signed in: [Claude Code](https://claude.com/claude-code), Codex CLI, Antigravity (`agy`), Grok (`grok`, signed in with `grok login`), or any ACP agent
 - GStreamer's PipeWire plugin and `gst-launch-1.0` (`gstreamer1.0-pipewire`, `gstreamer1.0-tools`), already installed on Ubuntu desktops
 
 Install the system libraries Tauri needs:
@@ -45,9 +45,20 @@ The settings window opens on launch.
 
 1. **Screen capture:** choose Allow screen capture, pick your screen in GNOME's Share screen dialog, and choose Share. GNOME only asks once. After that, each capture grabs a single frame through screen sharing, with no shutter sound or flash; GNOME's screen-sharing icon shows for a moment. If screen sharing isn't available, Squint falls back to GNOME's screenshot service, which plays its shutter sound.
 2. **Shortcut:** pick a shortcut (Super + Shift + S by default) and choose Set shortcut. It runs `squint --capture`.
-3. **Agents:** pick the default agent. Each one starts an ACP adapter, for example `npx -y @agentclientprotocol/claude-agent-acp`. Edit the command to use a different adapter, or add your own.
+3. **Agents:** Claude Code answers by default. To use another agent, open it in the list and choose Make default. Each agent starts an ACP adapter, for example `npx -y @agentclientprotocol/claude-agent-acp`. Open an agent to edit its command and use a different adapter, or add your own.
 
 Then press the shortcut anywhere, drag over something and ask.
+
+Settings is also in the chat: open the agent menu at the top of the chat and choose Settings, or use the tray menu.
+
+## Agent options
+
+Each agent in Settings sits on one line that sums up its main settings, such as "Opus 5.5 · High", or says what's stopping it, such as "Not signed in". Open it to change the options it offers, such as its model, effort, fast mode and permission mode. Squint reads the list from the agent itself, by starting it briefly the first time Settings is on screen. Each option starts at the agent's own default, and the ones you change turn pink. The refresh button reads the list again.
+
+- A change applies to new chats with that agent; Squint sets it right after the session starts.
+- If a saved value isn't offered any more, or another choice rules it out (Claude Code has no fast mode on Haiku), the chat says so and the agent's own setting is used.
+- "Use Claude Code's defaults" (or the agent you're on) clears your changes for that agent.
+- If reading the options fails, say because the agent isn't signed in, Squint tries again when you come back to Settings. An agent that doesn't answer within 2 minutes is stopped.
 
 ## Add more snaps
 
