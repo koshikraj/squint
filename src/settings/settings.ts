@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LazyStore } from "@tauri-apps/plugin-store";
 import { DEFAULT_AGENT_ID, PRESET_AGENTS } from "../agents/presets";
+import type { AgentCatalog } from "../agents/options";
 import type { AgentConfig } from "../agents/types";
 import { isTauri } from "../lib/platform";
 
@@ -10,12 +11,15 @@ export type Settings = {
   agents: AgentConfig[];
   defaultAgentId: string;
   theme: Theme;
+  /** The options each agent offered when Squint last asked, by agent id. */
+  catalogs: Record<string, AgentCatalog>;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
   agents: PRESET_AGENTS,
   defaultAgentId: DEFAULT_AGENT_ID,
   theme: "system",
+  catalogs: {},
 };
 
 const KEY = "settings";
@@ -69,22 +73,36 @@ function watchSettings(onChange: (s: Settings) => void): () => void {
   };
 }
 
-/** Current settings, kept in sync across windows. */
-export function useSettings(): [Settings, (next: Settings) => void] {
+export type SettingsUpdate = Settings | ((current: Settings) => Settings);
+
+/**
+ * Current settings, kept in sync across windows. Pass a function to update
+ * from the latest settings, for changes that finish after a wait.
+ */
+export function useSettings(): [Settings, (next: SettingsUpdate) => void] {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const latest = useRef(settings);
+  latest.current = settings;
   useEffect(() => {
     let alive = true;
-    void loadSettings().then((s) => alive && setSettings(s));
-    const stop = watchSettings((s) => alive && setSettings(s));
+    const take = (s: Settings) => {
+      if (!alive) return;
+      latest.current = s;
+      setSettings(s);
+    };
+    void loadSettings().then(take);
+    const stop = watchSettings(take);
     return () => {
       alive = false;
       stop();
     };
   }, []);
-  const update = (next: Settings) => {
-    setSettings(next);
-    void saveSettings(next);
-  };
+  const update = useCallback((next: SettingsUpdate) => {
+    const value = typeof next === "function" ? next(latest.current) : next;
+    latest.current = value;
+    setSettings(value);
+    void saveSettings(value);
+  }, []);
   return [settings, update];
 }
 
