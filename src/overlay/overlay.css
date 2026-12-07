@@ -4,6 +4,10 @@
   user-select: none;
 }
 
+:root[data-view="overlay"][data-layout="window"] body {
+  background: var(--paper);
+}
+
 .overlay {
   position: fixed;
   inset: 0;

@@ -191,6 +191,20 @@ async fn grab_screen(_app: &AppHandle, _dest: &Path) -> Result<(), String> {
 
 /// The capture the overlay page should show when it (re)loads: one still
 /// waiting to be revealed, or the one on screen. A closed overlay stays closed.
+/// Base64 PNG for an agent, shrunk so its longest edge is at most
+/// `MAX_AGENT_EDGE`.
+pub fn agent_png(img: image::DynamicImage) -> Result<String, String> {
+    let img = if img.width().max(img.height()) > MAX_AGENT_EDGE {
+        img.resize(MAX_AGENT_EDGE, MAX_AGENT_EDGE, FilterType::Triangle)
+    } else {
+        img
+    };
+    let mut png = Vec::new();
+    img.write_to(&mut Cursor::new(&mut png), ImageFormat::Png)
+        .map_err(|e| e.to_string())?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(png))
+}
+
 #[tauri::command]
 pub fn current_capture(app: AppHandle, state: State<'_, CaptureState>) -> Option<Capture> {
     let capture = state.current.lock().ok()?.clone()?;
@@ -234,19 +248,9 @@ pub async fn crop_capture(
             .save(&dest)
             .map_err(|e| format!("Couldn't save the selection: {e}"))?;
 
-        let for_agent = if w.max(h) > MAX_AGENT_EDGE {
-            selection.resize(MAX_AGENT_EDGE, MAX_AGENT_EDGE, FilterType::Triangle)
-        } else {
-            selection
-        };
-        let mut png = Vec::new();
-        for_agent
-            .write_to(&mut Cursor::new(&mut png), ImageFormat::Png)
-            .map_err(|e| e.to_string())?;
-
         Ok(Crop {
             path: dest.to_string_lossy().into_owned(),
-            base64: base64::engine::general_purpose::STANDARD.encode(png),
+            base64: agent_png(selection)?,
             width: w,
             height: h,
         })

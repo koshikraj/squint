@@ -1,26 +1,41 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { Squint, type Mood } from "../mascot/Squint";
-import { ChevronIcon, CloseIcon } from "../ui/icons";
+import { CameraIcon, ChevronIcon, CloseIcon, EyeIcon, SettingsIcon } from "../ui/icons";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
-import type { ChatItem, ChatStatus } from "./types";
+import type { ChatItem, ChatStatus, SnapThumb } from "./types";
 import "./chat.css";
 
 export type AgentOption = { id: string; name: string };
 
+/** Whether the agent sees the region live: off, being set up, or on. */
+export type WatchState = "off" | "starting" | "on";
+
 type Props = {
-  style: CSSProperties;
-  origin: string;
+  /** `floating` sits beside the selection; `window` fills a chat window. */
+  layout: "floating" | "window";
+  style?: CSSProperties;
+  origin?: string;
+  watch: WatchState;
+  onWatch: () => void;
+  onStopWatching: () => void;
   agents: AgentOption[];
   agentId: string;
   items: ChatItem[];
   status: ChatStatus;
   onSwitchAgent: (id: string) => void;
+  /** Opens Squint's settings window. */
+  onOpenSettings?: () => void;
   onSend: (text: string) => void;
   onStop: () => void;
   onAnswer: (permissionId: string, optionId: string) => void;
   onClose: () => void;
+  /** Snaps that go with the next message. */
+  snaps?: SnapThumb[];
+  /** Takes another snap to add to this chat. */
+  onSnap?: () => void;
+  onRemoveSnap?: (id: string) => void;
 };
 
 const SUGGESTIONS = ["What is this?", "Explain this", "Extract the text", "Find the bug"];
@@ -33,6 +48,7 @@ export function ChatBubble(props: Props) {
   return (
     <section
       className="bubble"
+      data-layout={props.layout}
       style={{ ...props.style, transformOrigin: props.origin }}
       data-no-select
       aria-label={`Chat with ${agentName}`}
@@ -43,15 +59,37 @@ export function ChatBubble(props: Props) {
           agentId={agentId}
           mood={mood}
           onSwitch={props.onSwitchAgent}
+          onOpenSettings={props.onOpenSettings}
         />
-        <button
-          type="button"
-          className="icon-button"
-          onClick={props.onClose}
-          aria-label="Close"
-        >
-          <CloseIcon />
-        </button>
+        <div className="bubble-header-actions">
+          {props.onSnap && (
+            <button
+              type="button"
+              className="icon-button"
+              onClick={props.onSnap}
+              aria-label="Add a snap"
+              title="Add another part of the screen to this chat"
+            >
+              <CameraIcon />
+            </button>
+          )}
+          <WatchButton
+            watch={props.watch}
+            onWatch={props.onWatch}
+            onStop={props.onStopWatching}
+          />
+          {/* As a window, the title bar has the close button. */}
+          {props.layout === "floating" && (
+            <button
+              type="button"
+              className="icon-button"
+              onClick={props.onClose}
+              aria-label="Close"
+            >
+              <CloseIcon />
+            </button>
+          )}
+        </div>
       </header>
 
       {items.length === 0 && status !== "thinking" ? (
@@ -80,6 +118,10 @@ export function ChatBubble(props: Props) {
         />
       )}
 
+      {props.snaps && props.snaps.length > 0 && (
+        <SnapTray snaps={props.snaps} onRemove={props.onRemoveSnap} />
+      )}
+
       <Composer
         busy={status === "thinking"}
         placeholder={
@@ -93,6 +135,75 @@ export function ChatBubble(props: Props) {
         onStop={props.onStop}
       />
     </section>
+  );
+}
+
+/** The snaps that will go with the next message, each with a remove button. */
+function SnapTray({
+  snaps,
+  onRemove,
+}: {
+  snaps: SnapThumb[];
+  onRemove?: (id: string) => void;
+}) {
+  return (
+    <ul className="snap-tray" aria-label="Snaps to send">
+      {snaps.map((snap, i) => (
+        <li key={snap.id} className="snap-chip">
+          <img className="snap-thumb" src={snap.src} alt={`Snap ${i + 1}`} />
+          {onRemove && (
+            <button
+              type="button"
+              onClick={() => onRemove(snap.id)}
+              aria-label={`Remove snap ${i + 1}`}
+            >
+              <CloseIcon size={12} />
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Starts or stops live view. While on, it says so plainly, because Squint is
+ * sharing the screen with the agent.
+ */
+function WatchButton({
+  watch,
+  onWatch,
+  onStop,
+}: {
+  watch: WatchState;
+  onWatch: () => void;
+  onStop: () => void;
+}) {
+  if (watch === "on") {
+    return (
+      <button
+        type="button"
+        className="watch-pill"
+        data-on=""
+        onClick={onStop}
+        title="Stop sharing the region with the agent"
+      >
+        <span className="watch-dot" aria-hidden="true" />
+        Watching
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="watch-pill"
+      onClick={onWatch}
+      disabled={watch === "starting"}
+      title="Let the agent see this region live"
+    >
+      <EyeIcon size={16} />
+      {watch === "starting" ? "Starting" : "Watch"}
+    </button>
   );
 }
 
@@ -113,34 +224,37 @@ type SwitcherProps = {
   agentId: string;
   mood: Mood;
   onSwitch: (id: string) => void;
+  onOpenSettings?: () => void;
 };
 
-function AgentSwitcher({ agents, agentId, mood, onSwitch }: SwitcherProps) {
+/** Picks the agent, and leads to settings for adding or changing agents. */
+function AgentSwitcher({ agents, agentId, mood, onSwitch, onOpenSettings }: SwitcherProps) {
   const [open, setOpen] = useState(false);
   const current = agents.find((a) => a.id === agentId);
+  const hasMenu = agents.length > 1 || onOpenSettings !== undefined;
 
   return (
     <div className="switcher">
       <button
         type="button"
         className="switcher-button"
-        aria-haspopup="listbox"
+        aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        disabled={agents.length < 2}
+        disabled={!hasMenu}
       >
         <Squint size={26} mood={mood} />
         <span>{current?.name ?? "Pick an agent"}</span>
-        {agents.length > 1 && <ChevronIcon size={16} />}
+        {hasMenu && <ChevronIcon size={16} />}
       </button>
       {open && (
-        <ul className="switcher-list" role="listbox" aria-label="Agents">
+        <ul className="switcher-list" role="menu" aria-label="Agent">
           {agents.map((a) => (
-            <li key={a.id}>
+            <li key={a.id} role="none">
               <button
                 type="button"
-                role="option"
-                aria-selected={a.id === agentId}
+                role="menuitemradio"
+                aria-checked={a.id === agentId}
                 onClick={() => {
                   setOpen(false);
                   if (a.id !== agentId) onSwitch(a.id);
@@ -150,6 +264,25 @@ function AgentSwitcher({ agents, agentId, mood, onSwitch }: SwitcherProps) {
               </button>
             </li>
           ))}
+          {onOpenSettings && (
+            <>
+              <li role="separator" className="switcher-divider" />
+              <li role="none">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="switcher-settings"
+                  onClick={() => {
+                    setOpen(false);
+                    onOpenSettings();
+                  }}
+                >
+                  <SettingsIcon size={16} />
+                  Settings
+                </button>
+              </li>
+            </>
+          )}
         </ul>
       )}
     </div>

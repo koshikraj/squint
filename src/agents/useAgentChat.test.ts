@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChatItem } from "../chat/types";
-import { applyUpdate } from "./useAgentChat";
+import type { Crop } from "../lib/capture";
+import { applyUpdate, buildPrompt } from "./useAgentChat";
 
 describe("applyUpdate", () => {
   it("joins streamed text into one agent message", () => {
@@ -38,5 +39,68 @@ describe("applyUpdate", () => {
         toolKind: "execute",
       },
     ]);
+  });
+});
+
+const snap = (name: string): Crop => ({
+  path: `/cache/captures/1/${name}.png`,
+  base64: name,
+  width: 10,
+  height: 10,
+});
+
+const live = { path: "/cache/live/latest.png", base64: "live", takenAt: 0 };
+
+describe("buildPrompt", () => {
+  it("sends just the text when nothing is attached", () => {
+    const parts = buildPrompt("hi", { live: null, snaps: [], followUp: false, images: true });
+    expect(parts).toEqual([{ type: "text", text: "hi" }]);
+  });
+
+  it("attaches the first snap with a note on what it is", () => {
+    const parts = buildPrompt("what is this?", {
+      live: null,
+      snaps: [snap("a")],
+      followUp: false,
+      images: true,
+    });
+    expect(parts.map((p) => p.type)).toEqual(["image", "file", "text"]);
+    const text = parts[2].type === "text" ? parts[2].text : "";
+    expect(text).toMatch(/^what is this\?\n\n\(Context: This is about the part of my screen/);
+    expect(text).toContain("/cache/captures/1/a.png");
+  });
+
+  it("says later snaps are more parts of the screen, in order", () => {
+    const parts = buildPrompt("and these?", {
+      live: null,
+      snaps: [snap("b"), snap("c")],
+      followUp: true,
+      images: true,
+    });
+    expect(parts.map((p) => p.type)).toEqual(["image", "file", "image", "file", "text"]);
+    const text = parts[4].type === "text" ? parts[4].text : "";
+    expect(text).toContain("I also selected 2 more parts of my screen");
+    expect(text).toContain("b.png, /cache/captures/1/c.png");
+  });
+
+  it("sends only file paths to agents that don't take images", () => {
+    const parts = buildPrompt("hi", { live: null, snaps: [snap("a")], followUp: false, images: false });
+    expect(parts.map((p) => p.type)).toEqual(["file", "text"]);
+  });
+
+  it("puts the live region first and the snaps after it", () => {
+    const parts = buildPrompt("check", {
+      live,
+      snaps: [snap("a")],
+      followUp: false,
+      images: true,
+    });
+    expect(parts.slice(0, 2)).toMatchObject([
+      { type: "image", base64: "live" },
+      { type: "file", name: "live-region.png" },
+    ]);
+    const text = parts[4].type === "text" ? parts[4].text : "";
+    expect(text).toContain("The first attached image shows the part of my screen I'm watching");
+    expect(text).toContain("I also selected another part of my screen");
   });
 });

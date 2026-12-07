@@ -15,9 +15,11 @@
       {
         "label": "overlay",
         "title": "Squint",
+        "width": 440,
+        "height": 680,
         "visible": false,
-        "decorations": false,
-        "resizable": false,
+        "decorations": true,
+        "resizable": true,
         "fullscreen": true,
         "skipTaskbar": true,
         "alwaysOnTop": true,

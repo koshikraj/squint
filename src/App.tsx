@@ -11,7 +11,9 @@ if (view === "overlay") {
   // Esc must close the fullscreen overlay even if the page itself has broken,
   // so this listener lives outside React.
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") void closeOverlay();
+    const { layout, adding } = document.documentElement.dataset;
+    // As a window the chat stays open; while adding a snap, Esc goes back to it.
+    if (e.key === "Escape" && layout !== "window" && adding === undefined) void closeOverlay();
   });
 }
 

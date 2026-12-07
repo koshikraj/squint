@@ -29,6 +29,68 @@
   padding: var(--s3) var(--s3) var(--s2) var(--s3);
 }
 
+/* In its own window the bubble fills the window instead of floating. */
+.bubble[data-layout="window"] {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
+}
+
+.bubble-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+/* Watch toggle */
+
+.watch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--mist);
+  color: var(--ink);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  font-weight: 500;
+}
+
+.watch-pill:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--mist), var(--ink) 7%);
+}
+
+.watch-pill:disabled {
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.watch-pill[data-on] {
+  background: var(--pop-tint);
+}
+
+.watch-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--pop);
+  animation: watch-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes watch-pulse {
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--pop) 25%, transparent);
+  }
+}
+
 /* Agent switcher */
 
 .switcher {
@@ -81,8 +143,21 @@
 }
 
 .switcher-list button:hover,
-.switcher-list button[aria-selected="true"] {
+.switcher-list button[aria-checked="true"] {
   background: var(--mist);
+}
+
+.switcher-divider {
+  height: 1.5px;
+  margin: 6px var(--s2);
+  background: var(--edge-color);
+}
+
+.switcher-list .switcher-settings {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--ink-soft);
 }
 
 /* Empty state */
@@ -366,4 +441,56 @@
 
 .tail circle:nth-child(3) {
   animation-delay: 80ms;
+}
+
+/* Snaps: waiting in the tray above the composer, then shown with the message */
+
+.snap-thumb {
+  display: block;
+  height: 56px;
+  width: auto;
+  max-width: 112px;
+  object-fit: cover;
+  border: var(--edge);
+  border-radius: 12px;
+  background: var(--mist);
+}
+
+.snap-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: 0 var(--s3) var(--s2);
+  padding: 0;
+  list-style: none;
+}
+
+.snap-chip {
+  position: relative;
+  animation: bubble-in 220ms var(--spring) both;
+}
+
+.snap-chip button {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.msg-snaps {
+  align-self: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 85%;
+  margin-bottom: calc(var(--s2) - var(--s3));
 }

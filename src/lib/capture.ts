@@ -42,6 +42,10 @@ const MOCK: Capture = {
   height: 1080,
 };
 
+// Browser preview: who to hand the sample screen to when a snap is taken.
+const previewListeners = new Set<(c: Capture) => void>();
+let previewSnaps = 0;
+
 /**
  * Calls `onReady` with the latest capture and every new one.
  * Returns a function that stops listening.
@@ -51,8 +55,12 @@ export function watchCaptures(
   onError: (message: string) => void,
 ): () => void {
   if (!isTauri) {
+    previewListeners.add(onReady);
     const t = window.setTimeout(() => onReady(MOCK), 50);
-    return () => window.clearTimeout(t);
+    return () => {
+      window.clearTimeout(t);
+      previewListeners.delete(onReady);
+    };
   }
   let stopped = false;
   const unlisten = Promise.all([
@@ -78,6 +86,21 @@ export async function cropCapture(
   }
   return cropInBrowser(capture, rect);
 }
+
+/**
+ * Captures the screen again, to add another part of it to the open chat. The
+ * new capture arrives through `watchCaptures`.
+ */
+export async function takeSnap(): Promise<void> {
+  if (isTauri) return invoke("take_snap");
+  window.setTimeout(() => {
+    const c = { ...MOCK, id: `preview-${++previewSnaps}` };
+    previewListeners.forEach((f) => f(c));
+  }, 300);
+}
+
+/** A crop as an image URL, for thumbnails. */
+export const cropDataUrl = (crop: Crop) => `data:image/png;base64,${crop.base64}`;
 
 /** Shows the overlay window once its screenshot has loaded. */
 export async function revealOverlay(): Promise<void> {

@@ -1,6 +1,10 @@
 mod agent;
 mod capture;
 #[cfg(target_os = "linux")]
+mod mcp;
+#[cfg(target_os = "linux")]
+mod live;
+#[cfg(target_os = "linux")]
 pub mod screencast;
 mod shell_env;
 mod shortcut;
@@ -12,6 +16,9 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, RunEvent};
 
 use crate::{agent::Agents, capture::CaptureState};
+
+#[cfg(target_os = "linux")]
+pub use mcp::serve_look;
 
 /// Takes a screenshot and opens the overlay on it. The overlay window shows
 /// itself once the screenshot has loaded (see `windows::show_overlay`).
@@ -27,7 +34,9 @@ pub fn start_capture(app: &AppHandle) {
             *busy = true;
         }
 
-        // The overlay must be gone before the screenshot is taken.
+        // A new capture replaces any live view, and the overlay must be gone
+        // before the screenshot is taken.
+        live::stop(&app);
         if windows::overlay_visible(&app) {
             windows::hide_overlay_window(&app);
             tokio::time::sleep(Duration::from_millis(180)).await;
@@ -67,6 +76,13 @@ pub fn start_capture(app: &AppHandle) {
     });
 }
 
+/// The chat's snap button: captures the screen again so another part of it
+/// can be added to the open chat.
+#[tauri::command]
+fn take_snap(app: AppHandle) {
+    start_capture(&app);
+}
+
 /// `--capture` captures; a plain launch or a second launch opens settings.
 fn handle_args(app: &AppHandle, args: &[String], second_launch: bool) {
     if args.iter().any(|a| a == "--capture") {
@@ -87,6 +103,7 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::default().build())
         .manage(CaptureState::default())
         .manage(Agents::default())
+        .manage(live::LiveState::default())
         .setup(|app| {
             tray::create(app.handle())?;
             shortcut::refresh(app.handle());
@@ -103,16 +120,25 @@ pub fn run() {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();
+                if window.label() == windows::OVERLAY {
+                    windows::overlay_dismissed(window.app_handle());
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
             windows::hide_overlay,
             windows::show_overlay,
+            windows::overlay_as_window,
             windows::open_settings,
+            take_snap,
             capture::current_capture,
             capture::crop_capture,
             capture::capture_permission,
             capture::request_capture_permission,
+            live::live_start,
+            live::live_look,
+            live::live_stop,
+            mcp::look_server,
             agent::agent_spawn,
             agent::agent_write,
             agent::agent_kill,

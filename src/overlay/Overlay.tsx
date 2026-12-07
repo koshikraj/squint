@@ -1,19 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type { ComponentProps, PointerEvent as ReactPointerEvent } from "react";
 import {
   closeOverlay,
   cropCapture,
+  cropDataUrl,
   revealOverlay,
+  takeSnap,
   watchCaptures,
   type Capture,
   type Crop,
+  type PixelRect,
 } from "../lib/capture";
+import {
+  lookLive,
+  onLiveStopped,
+  onOverlayDismissed,
+  overlayAsWindow,
+  startLive,
+  stopLive,
+} from "../lib/live";
 import { isTauri } from "../lib/platform";
+import { openSettingsWindow } from "../lib/system";
 import { Squint } from "../mascot/Squint";
-import { ChatBubble } from "../chat/ChatBubble";
+import { ChatBubble, type WatchState } from "../chat/ChatBubble";
 import { acpDriver } from "../agents/acpDriver";
 import { mockDriver } from "../agents/mockAgent";
-import { useAgentChat } from "../agents/useAgentChat";
+import { useAgentChat, type ChatKey } from "../agents/useAgentChat";
 import { useSettings, useTheme } from "../settings/settings";
 import {
   isUsableSelection,
@@ -31,6 +43,23 @@ const BUBBLE_WIDTH = 380;
 
 type Drag = { start: Point; current: Point };
 
+/** A selection waiting to be sent to the agent. */
+type Snap = { id: string; crop: Crop };
+
+/** What the overlay showed before a new capture came in for the open chat. */
+type Before = {
+  capture: Capture;
+  selection: Rect | null;
+  crop: Crop | null;
+  pixelRect: PixelRect | null;
+  selectionSnap: string | null;
+};
+
+let chatCount = 0;
+let snapCount = 0;
+
+const dirname = (path: string) => path.slice(0, path.lastIndexOf("/")) || "/";
+
 export function Overlay() {
   const rootRef = useRef<HTMLDivElement>(null);
   const [capture, setCapture] = useState<Capture | null>(null);
@@ -40,13 +69,43 @@ export function Overlay() {
   const [crop, setCrop] = useState<Crop | null>(null);
   const [settings] = useSettings();
   const [agentId, setAgentId] = useState<string | null>(null);
+  // `window`: the overlay became a movable chat window so the agent can watch live.
+  const [layout, setLayout] = useState<"floating" | "window">("floating");
+  const [watch, setWatch] = useState<WatchState>("off");
+  const [chatKey, setChatKey] = useState<ChatKey | null>(null);
+  // Snaps that go with the next message.
+  const [snaps, setSnaps] = useState<Snap[]>([]);
+  // Set while a new capture is being added to the open chat: Esc goes back to it.
+  const [adding, setAdding] = useState<Before | null>(null);
+  const pixelRect = useRef<PixelRect | null>(null);
+  // The current selection's snap. A new drag replaces it while it's unsent.
+  const selectionSnap = useRef<string | null>(null);
+  const latest = useRef({ capture, selection, crop, chatKey, watch, adding });
+  latest.current = { capture, selection, crop, chatKey, watch, adding };
   const view = useViewSize();
   useTheme(settings.theme);
 
   const agents = settings.agents;
   const agent =
     agents.find((a) => a.id === (agentId ?? settings.defaultAgentId)) ?? agents[0];
-  const chat = useAgentChat({ agent, crop, driver: isTauri ? acpDriver : mockDriver });
+  const chat = useAgentChat({
+    agent,
+    chat: chatKey,
+    driver: isTauri ? acpDriver : mockDriver,
+    liveFrame: watch === "on" && crop ? () => lookLive(crop) : null,
+  });
+  const notice = chat.notice;
+
+  useEffect(() => {
+    if (layout === "window") document.documentElement.dataset.layout = "window";
+    else delete document.documentElement.dataset.layout;
+  }, [layout]);
+
+  // Tells the page-wide Esc handler not to close the overlay while adding.
+  useEffect(() => {
+    if (adding) document.documentElement.dataset.adding = "";
+    else delete document.documentElement.dataset.adding;
+  }, [adding]);
 
   // Bumped whenever a selection, capture or the overlay itself goes away, so a
   // crop that finishes late can't replace a newer one or start a hidden chat.
@@ -58,20 +117,99 @@ export function Overlay() {
     setSelection(null);
     setCrop(null);
     setError(null);
+    setWatch("off");
+    setLayout("floating");
+    setChatKey(null);
+    setSnaps([]);
+    setAdding(null);
+    selectionSnap.current = null;
+    void stopLive();
   }, []);
+
+  useEffect(() => onOverlayDismissed(reset), [reset]);
+
+  useEffect(
+    () =>
+      onLiveStopped((reason) => {
+        setWatch("off");
+        if (reason) notice(`Live view ended. ${reason}`, "info");
+      }),
+    [notice],
+  );
+
+  const startWatching = async () => {
+    if (!capture || !pixelRect.current) return;
+    setWatch("starting");
+    try {
+      await startLive(capture, pixelRect.current);
+      await overlayAsWindow();
+      setLayout("window");
+      setWatch("on");
+      // Each message now carries the region live, so its snap isn't needed.
+      const watched = selectionSnap.current;
+      setSnaps((prev) => prev.filter((s) => s.id !== watched));
+    } catch (err) {
+      setWatch("off");
+      notice(`Couldn't start live view. ${String(err)}`, "error");
+    }
+  };
+
+  const stopWatching = async () => {
+    await stopLive();
+    setWatch("off");
+    notice("Stopped watching. The agent now only sees what you send.", "info");
+  };
 
   useEffect(
     () =>
       watchCaptures(
         (c) => {
-          reset();
-          setAgentId(null);
+          const now = latest.current;
+          if (!now.chatKey || !now.capture) {
+            reset();
+            setAgentId(null);
+            setCapture(c);
+            return;
+          }
+          // A chat is open: this capture is for adding another snap to it.
+          if (now.watch !== "off") notice("Stopped watching to take a new snap.", "info");
+          if (!now.adding) {
+            setAdding({
+              capture: now.capture,
+              selection: now.selection,
+              crop: now.crop,
+              pixelRect: pixelRect.current,
+              selectionSnap: selectionSnap.current,
+            });
+          }
+          selectionGen.current++;
+          selectionSnap.current = null;
+          setDrag(null);
+          setSelection(null);
+          setCrop(null);
+          setError(null);
+          setWatch("off");
+          setLayout("floating");
           setCapture(c);
         },
         (message) => setError(message),
       ),
-    [reset],
+    [reset, notice],
   );
+
+  /** Leaves adding a snap and goes back to the chat as it was. */
+  const goBack = useCallback(() => {
+    const before = latest.current.adding;
+    if (!before) return;
+    selectionGen.current++;
+    pixelRect.current = before.pixelRect;
+    selectionSnap.current = before.selectionSnap;
+    setDrag(null);
+    setCapture(before.capture);
+    setSelection(before.selection);
+    setCrop(before.crop);
+    setAdding(null);
+  }, []);
 
   const close = useCallback(() => {
     reset();
@@ -82,11 +220,14 @@ export function Overlay() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      // In its own window the chat stays open while you work elsewhere.
+      if (e.key !== "Escape" || layout !== "floating") return;
+      if (latest.current.adding) goBack();
+      else close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [close]);
+  }, [close, goBack, layout]);
 
   const toPoint = (e: ReactPointerEvent): Point => ({ x: e.clientX, y: e.clientY });
 
@@ -114,20 +255,58 @@ export function Overlay() {
     const gen = selectionGen.current;
     const sx = capture.width / rootRef.current.clientWidth;
     const sy = capture.height / rootRef.current.clientHeight;
+    const px = {
+      x: Math.round(rect.x * sx),
+      y: Math.round(rect.y * sy),
+      width: Math.round(rect.w * sx),
+      height: Math.round(rect.h * sy),
+    };
+    pixelRect.current = px;
     try {
-      const result = await cropCapture(capture, {
-        x: Math.round(rect.x * sx),
-        y: Math.round(rect.y * sy),
-        width: Math.round(rect.w * sx),
-        height: Math.round(rect.h * sy),
-      });
-      if (gen === selectionGen.current) setCrop(result);
+      const result = await cropCapture(capture, px);
+      if (gen !== selectionGen.current) return;
+      setCrop(result);
+      // The first snap starts the chat; later ones join it.
+      setChatKey((k) => k ?? { id: ++chatCount, cwd: dirname(result.path) });
+      const snap = { id: `snap${++snapCount}`, crop: result };
+      const replaced = selectionSnap.current;
+      selectionSnap.current = snap.id;
+      setSnaps((prev) => [...prev.filter((s) => s.id !== replaced), snap]);
+      setAdding(null);
     } catch (err) {
       if (gen === selectionGen.current) setError(`Couldn't save the selection. ${String(err)}`);
     }
   };
 
   const active = drag ? rectFromDrag(drag.start, drag.current) : selection;
+
+  const send = (text: string) => {
+    chat.send(text, snaps.map((s) => s.crop));
+    setSnaps([]);
+  };
+
+  const bubbleProps = {
+    agents,
+    agentId: agent.id,
+    items: chat.items,
+    status: chat.status,
+    watch,
+    onWatch: () => void startWatching(),
+    onStopWatching: () => void stopWatching(),
+    onSwitchAgent: setAgentId,
+    onOpenSettings: () => void openSettingsWindow(),
+    onSend: send,
+    onStop: chat.stop,
+    onAnswer: chat.answer,
+    onClose: close,
+    snaps: snaps.map((s) => ({ id: s.id, src: cropDataUrl(s.crop) })),
+    onSnap: () => void takeSnap(),
+    onRemoveSnap: (id: string) => setSnaps((prev) => prev.filter((s) => s.id !== id)),
+  };
+
+  if (layout === "window") {
+    return <ChatBubble layout="window" {...bubbleProps} />;
+  }
 
   return (
     <div
@@ -166,9 +345,11 @@ export function Overlay() {
       {!active && capture && (
         <div className="overlay-hint" data-no-select>
           <Squint size={24} />
-          <span>Drag over anything to ask about it</span>
+          <span>
+            {adding ? "Drag over anything to add it to the chat" : "Drag over anything to ask about it"}
+          </span>
           <kbd>Esc</kbd>
-          <span className="overlay-hint-soft">to close</span>
+          <span className="overlay-hint-soft">{adding ? "to go back" : "to close"}</span>
         </div>
       )}
 
@@ -178,17 +359,7 @@ export function Overlay() {
         </div>
       )}
 
-      {selection && !drag && (
-        <Chat
-          selection={selection}
-          view={view}
-          agents={agents}
-          agentId={agent.id}
-          chat={chat}
-          onSwitchAgent={setAgentId}
-          onClose={close}
-        />
-      )}
+      {selection && !drag && <Chat selection={selection} view={view} bubble={bubbleProps} />}
     </div>
   );
 }
@@ -196,15 +367,11 @@ export function Overlay() {
 type ChatProps = {
   selection: Rect;
   view: Size;
-  agents: { id: string; name: string }[];
-  agentId: string;
-  chat: ReturnType<typeof useAgentChat>;
-  onSwitchAgent: (id: string) => void;
-  onClose: () => void;
+  bubble: Omit<ComponentProps<typeof ChatBubble>, "layout" | "style" | "origin">;
 };
 
 /** The chat bubble placed beside the selection, joined to it by thought dots. */
-function Chat({ selection, view, agents, agentId, chat, onSwitchAgent, onClose }: ChatProps) {
+function Chat({ selection, view, bubble: bubbleProps }: ChatProps) {
   const maxHeight = Math.min(560, Math.round(view.h * 0.7));
   const bubble = { w: BUBBLE_WIDTH, h: maxHeight };
   const p = placeBubble(selection, view, bubble);
@@ -218,17 +385,10 @@ function Chat({ selection, view, agents, agentId, chat, onSwitchAgent, onClose }
         ))}
       </svg>
       <ChatBubble
+        layout="floating"
         style={bubbleStyle(p, maxHeight, view)}
         origin={ORIGINS[p.side]}
-        agents={agents}
-        agentId={agentId}
-        items={chat.items}
-        status={chat.status}
-        onSwitchAgent={onSwitchAgent}
-        onSend={chat.send}
-        onStop={chat.stop}
-        onAnswer={chat.answer}
-        onClose={onClose}
+        {...bubbleProps}
       />
     </>
   );
