@@ -10,7 +10,7 @@ Squint is early. It runs on Linux with GNOME on Wayland; macOS is planned. See [
 
 - Ubuntu 24.04 or another GNOME desktop on Wayland
 - Node.js 22+ and Rust (stable)
-- At least one agent, installed and signed in: [Claude Code](https://claude.com/claude-code), Codex CLI, or any ACP agent
+- At least one agent, installed and signed in: [Claude Code](https://claude.com/claude-code), Codex CLI, Antigravity (`agy`), Grok (`grok`, signed in with `grok login`), or any ACP agent
 - GStreamer's PipeWire plugin and `gst-launch-1.0` (`gstreamer1.0-pipewire`, `gstreamer1.0-tools`), already installed on Ubuntu desktops
 
 Install the system libraries Tauri needs:
