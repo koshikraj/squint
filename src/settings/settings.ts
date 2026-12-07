@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LazyStore } from "@tauri-apps/plugin-store";
-import { DEFAULT_AGENT_ID, PRESET_AGENTS } from "../agents/presets";
+import { DEFAULT_AGENT_ID, PRESET_AGENTS, RETIRED_AGENTS } from "../agents/presets";
 import type { AgentCatalog } from "../agents/options";
 import type { AgentConfig } from "../agents/types";
 import { isTauri } from "../lib/platform";
@@ -25,9 +25,24 @@ export const DEFAULT_SETTINGS: Settings = {
 const KEY = "settings";
 const store = isTauri ? new LazyStore("settings.json") : null;
 
-function normalize(value: Partial<Settings> | undefined): Settings {
+const sameCommand = (a: AgentConfig, b: AgentConfig) =>
+  a.command === b.command && a.args.join("\0") === b.args.join("\0");
+
+/**
+ * Brings saved agents up to date with the presets: retired presets go unless
+ * they were changed, and presets added since are appended.
+ */
+export function withCurrentPresets(agents: AgentConfig[]): AgentConfig[] {
+  const kept = agents.filter(
+    (a) => !RETIRED_AGENTS.some((r) => r.id === a.id && sameCommand(r, a)),
+  );
+  const added = PRESET_AGENTS.filter((p) => !kept.some((a) => a.id === p.id));
+  return [...kept, ...added];
+}
+
+export function normalize(value: Partial<Settings> | undefined): Settings {
   const merged = { ...DEFAULT_SETTINGS, ...value };
-  if (!merged.agents.length) merged.agents = PRESET_AGENTS;
+  merged.agents = merged.agents.length ? withCurrentPresets(merged.agents) : PRESET_AGENTS;
   if (!merged.agents.some((a) => a.id === merged.defaultAgentId)) {
     merged.defaultAgentId = merged.agents[0].id;
   }
