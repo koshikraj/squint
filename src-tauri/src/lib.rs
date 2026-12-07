@@ -76,6 +76,13 @@ pub fn start_capture(app: &AppHandle) {
     });
 }
 
+/// The chat's snap button: captures the screen again so another part of it
+/// can be added to the open chat.
+#[tauri::command]
+fn take_snap(app: AppHandle) {
+    start_capture(&app);
+}
+
 /// `--capture` captures; a plain launch or a second launch opens settings.
 fn handle_args(app: &AppHandle, args: &[String], second_launch: bool) {
     if args.iter().any(|a| a == "--capture") {
@@ -123,6 +130,7 @@ pub fn run() {
             windows::show_overlay,
             windows::overlay_as_window,
             windows::open_settings,
+            take_snap,
             capture::current_capture,
             capture::crop_capture,
             capture::capture_permission,
