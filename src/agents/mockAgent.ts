@@ -1,4 +1,5 @@
 import type { AgentOption } from "./options";
+import { NotSignedIn } from "./signIn";
 import type { AgentConfig, AgentDriver, AgentSession, StopReason } from "./types";
 
 const sleep = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
@@ -119,6 +120,10 @@ export async function mockOptions(agent: AgentConfig): Promise<AgentOption[]> {
       pick("thought_level", "Thinking Level", "high", ["low", "medium", "high", "xhigh"], "thought_level"),
       pick("mode", "Mode", "default", ["default", "accept-edits", "auto", "plan"], "mode"),
     ];
+  }
+  if (agent.id === "grok") {
+    // Shows how settings looks for an agent that needs signing in.
+    throw new NotSignedIn("Grok isn't signed in. Run `grok login` in a terminal, then try again.");
   }
   return [];
 }
