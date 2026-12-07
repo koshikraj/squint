@@ -20,6 +20,7 @@ import {
   stopLive,
 } from "../lib/live";
 import { isTauri } from "../lib/platform";
+import { openSettingsWindow } from "../lib/system";
 import { Squint } from "../mascot/Squint";
 import { ChatBubble, type WatchState } from "../chat/ChatBubble";
 import { acpDriver } from "../agents/acpDriver";
@@ -293,6 +294,7 @@ export function Overlay() {
     onWatch: () => void startWatching(),
     onStopWatching: () => void stopWatching(),
     onSwitchAgent: setAgentId,
+    onOpenSettings: () => void openSettingsWindow(),
     onSend: send,
     onStop: chat.stop,
     onAnswer: chat.answer,
