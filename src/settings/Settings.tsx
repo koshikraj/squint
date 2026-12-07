@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AgentLogo } from "../agents/AgentLogo";
 import {
+  isChanged,
+  optionSummary,
   shownValue,
   type AgentCatalog,
   type AgentOption,
@@ -8,6 +10,7 @@ import {
   type SavedOptions,
 } from "../agents/options";
 import { PRESET_AGENTS } from "../agents/presets";
+import { NotSignedIn } from "../agents/signIn";
 import type { AgentConfig } from "../agents/types";
 import {
   capturePermission,
@@ -20,7 +23,7 @@ import {
   type ShortcutState,
 } from "../lib/system";
 import { Squint } from "../mascot/Squint";
-import { CloseIcon, RefreshIcon } from "../ui/icons";
+import { ChevronIcon, RefreshIcon } from "../ui/icons";
 import { readOptions } from "./agentOptions";
 import { formatCommandLine, parseCommandLine } from "./commandLine";
 import { useSettings, useTheme, type Settings as SettingsShape, type Theme } from "./settings";
@@ -60,6 +63,9 @@ export function Settings() {
   const setCatalog = (id: string, catalog: AgentCatalog) =>
     update((s) => ({ ...s, catalogs: { ...s.catalogs, [id]: catalog } }));
 
+  // One agent open at a time keeps the list short.
+  const [openId, setOpenId] = useState<string | null>(null);
+
   return (
     <main className="settings">
       <header className="settings-head">
@@ -75,7 +81,8 @@ export function Settings() {
       <section className="settings-section" aria-labelledby="agents-title">
         <h2 id="agents-title">Agents</h2>
         <p className="settings-note">
-          The default agent answers when you capture. You can switch agents from the chat.
+          The default agent answers when you capture, and you can switch agents from the chat. Open
+          an agent to change its model and other options.
         </p>
         <ul className="agent-list">
           {settings.agents.map((agent) => (
@@ -83,7 +90,9 @@ export function Settings() {
               key={agent.id}
               agent={agent}
               isDefault={agent.id === settings.defaultAgentId}
-              onMakeDefault={() => update({ ...settings, defaultAgentId: agent.id })}
+              open={openId === agent.id}
+              onToggle={() => setOpenId((id) => (id === agent.id ? null : agent.id))}
+              onMakeDefault={() => update((s) => ({ ...s, defaultAgentId: agent.id }))}
               onChange={changeAgent}
               catalog={settings.catalogs[agent.id]}
               onCatalog={(c) => setCatalog(agent.id, c)}
@@ -123,6 +132,8 @@ export function Settings() {
 type RowProps = {
   agent: AgentConfig;
   isDefault: boolean;
+  open: boolean;
+  onToggle: () => void;
   onMakeDefault: () => void;
   onChange: (agent: AgentConfig) => void;
   catalog?: AgentCatalog;
@@ -130,113 +141,159 @@ type RowProps = {
   onRemove?: () => void;
 };
 
+/**
+ * One agent on one line: its logo, its name, and either a summary of its
+ * settings or what stops it working. Opening it shows its options and command.
+ */
 function AgentRow({
   agent,
   isDefault,
+  open,
+  onToggle,
   onMakeDefault,
   onChange,
   catalog,
   onCatalog,
   onRemove,
 }: RowProps) {
-  const saved = formatCommandLine(agent.command, agent.args);
-  const [line, setLine] = useState(saved);
   const found = useCommandExists(agent.command);
-
-  useEffect(() => setLine(saved), [saved]);
-
-  const commit = () => {
-    const [command, ...args] = parseCommandLine(line);
-    if (!command) return setLine(saved);
-    if (command !== agent.command || args.join("\0") !== agent.args.join("\0")) {
-      onChange({ ...agent, command, args });
-    }
-  };
+  const [read, refresh] = useAgentCatalog(agent, found, catalog, onCatalog);
+  const status = rowStatus(agent, found, read, catalog);
+  const panelId = `agent-panel-${agent.id}`;
 
   return (
-    <li className="agent-row" data-default={isDefault ? "" : undefined}>
-      <label className="agent-pick">
-        <input
-          type="radio"
-          name="default-agent"
-          checked={isDefault}
-          onChange={onMakeDefault}
-        />
-        <AgentLogo agent={agent} size={22} />
+    <li className="agent-row" data-open={open ? "" : undefined}>
+      <button
+        type="button"
+        className="agent-head"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={onToggle}
+      >
+        <AgentLogo agent={agent} size={26} />
         <span className="agent-name">{agent.name}</span>
         {isDefault && <span className="agent-badge">Default</span>}
-      </label>
-      <input
-        className="agent-command"
-        value={line}
-        spellCheck={false}
-        aria-label={`Command for ${agent.name}`}
-        onChange={(e) => setLine(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-      />
-      <span className="agent-status" data-found={found === false ? "no" : found ? "yes" : undefined}>
-        {found === null ? "Checking" : found ? "Installed" : `${agent.command} not found`}
-      </span>
-      {onRemove && (
-        <button
-          type="button"
-          className="icon-button agent-remove"
-          onClick={onRemove}
-          aria-label={`Remove ${agent.name}`}
-        >
-          <CloseIcon size={16} />
-        </button>
+        <span className="agent-summary" data-tone={status.tone}>
+          <span className="agent-summary-text">{status.text}</span>
+        </span>
+        <ChevronIcon className="agent-chevron" size={18} />
+      </button>
+      {open && (
+        <div className="agent-panel" id={panelId}>
+          <AgentOptions
+            agent={agent}
+            installed={found}
+            catalog={catalog}
+            read={read}
+            onRefresh={() => void refresh()}
+            onSave={(options) => onChange({ ...agent, options })}
+          />
+          <div className="agent-foot">
+            <AgentCommand agent={agent} onChange={onChange} />
+            {!isDefault && (
+              <button type="button" className="pill-button" data-tone="quiet" onClick={onMakeDefault}>
+                Make default
+              </button>
+            )}
+            {onRemove && (
+              <button type="button" className="pill-button" data-tone="quiet" onClick={onRemove}>
+                Remove
+              </button>
+            )}
+          </div>
+        </div>
       )}
-      <AgentOptions
-        key={saved}
-        agent={agent}
-        installed={found}
-        catalog={catalog}
-        onCatalog={onCatalog}
-        onSave={(options) => onChange({ ...agent, options })}
-      />
     </li>
   );
 }
 
-type ReadState = { status: "idle" } | { status: "reading" } | { status: "failed"; message: string };
+type Tone = "ok" | "busy" | "warn";
+
+/** What a closed row says about an agent. */
+function rowStatus(
+  agent: AgentConfig,
+  found: boolean | null,
+  read: ReadState,
+  catalog: AgentCatalog | undefined,
+): { text: string; tone: Tone } {
+  if (found === false) return { text: `${agent.command} not found`, tone: "warn" };
+  if (read.status === "failed") {
+    return { text: read.signIn ? "Not signed in" : "Couldn't read options", tone: "warn" };
+  }
+  if (read.status === "reading" && !catalog) return { text: "Reading options…", tone: "busy" };
+  if (catalog) return { text: optionSummary(catalog.options, agent.options) || "Ready", tone: "ok" };
+  if (found === null) return { text: "Checking…", tone: "busy" };
+  return { text: "Ready", tone: "ok" };
+}
+
+type ReadState =
+  | { status: "idle" }
+  | { status: "reading" }
+  | { status: "failed"; message: string; signIn: boolean };
+
+/**
+ * Reads the options an agent offers: once per command, when settings is on
+ * screen and none are saved yet, and again on refresh. It runs whether or not
+ * the agent's row is open, so closed rows can sum up its settings.
+ */
+function useAgentCatalog(
+  agent: AgentConfig,
+  installed: boolean | null,
+  catalog: AgentCatalog | undefined,
+  onCatalog: (catalog: AgentCatalog) => void,
+): [ReadState, () => Promise<void>] {
+  const [read, setRead] = useState<ReadState>({ status: "idle" });
+  const visible = usePageVisible();
+  const commandLine = formatCommandLine(agent.command, agent.args);
+  const latest = useRef(commandLine);
+  latest.current = commandLine;
+  const tried = useRef<string | null>(null);
+
+  const refresh = async () => {
+    const asked = commandLine;
+    setRead({ status: "reading" });
+    try {
+      const options = await readOptions(agent);
+      // The command changed while reading: these options belong to the old one.
+      if (latest.current !== asked) return;
+      onCatalog({ options, readAt: Date.now() });
+      setRead({ status: "idle" });
+    } catch (err) {
+      if (latest.current !== asked) return;
+      setRead({
+        status: "failed",
+        message: err instanceof Error ? err.message : String(err),
+        signIn: err instanceof NotSignedIn,
+      });
+    }
+  };
+
+  useEffect(() => setRead({ status: "idle" }), [commandLine]);
+
+  useEffect(() => {
+    if (catalog || !installed || !visible || tried.current === commandLine) return;
+    tried.current = commandLine;
+    void refresh();
+    // Reads at most once per command; the refresh button reads again.
+  }, [catalog, installed, visible, commandLine]);
+
+  return [read, refresh];
+}
 
 type OptionsProps = {
   agent: AgentConfig;
   installed: boolean | null;
   catalog?: AgentCatalog;
-  onCatalog: (catalog: AgentCatalog) => void;
+  read: ReadState;
+  onRefresh: () => void;
   onSave: (options: SavedOptions | undefined) => void;
 };
 
 /**
  * The model, effort and other options an agent offers, each showing the
- * agent's own default until changed. The list comes from the agent itself,
- * read once when settings is on screen and again on refresh.
+ * agent's own default until changed.
  */
-function AgentOptions({ agent, installed, catalog, onCatalog, onSave }: OptionsProps) {
-  const [read, setRead] = useState<ReadState>({ status: "idle" });
-  const visible = usePageVisible();
-  const tried = useRef(false);
-
-  const refresh = async () => {
-    setRead({ status: "reading" });
-    try {
-      onCatalog({ options: await readOptions(agent), readAt: Date.now() });
-      setRead({ status: "idle" });
-    } catch (err) {
-      setRead({ status: "failed", message: err instanceof Error ? err.message : String(err) });
-    }
-  };
-
-  useEffect(() => {
-    if (catalog || !installed || !visible || tried.current) return;
-    tried.current = true;
-    void refresh();
-    // Reads at most once per command; the refresh button reads again.
-  }, [catalog, installed, visible]);
-
+function AgentOptions({ agent, installed, catalog, read, onRefresh, onSave }: OptionsProps) {
   const save = (option: AgentOption, value: string | boolean) => {
     const next = { ...agent.options };
     // Picking the agent's own default means "use the agent's setting".
@@ -245,44 +302,18 @@ function AgentOptions({ agent, installed, catalog, onCatalog, onSave }: OptionsP
     onSave(Object.keys(next).length > 0 ? next : undefined);
   };
 
-  const changed = catalog?.options.some((o) => shownValue(o, agent.options) !== o.current) ?? false;
+  const changed = catalog?.options.some((o) => isChanged(o, agent.options)) ?? false;
   const reading = read.status === "reading";
 
   let status: string;
   if (reading) status = `Reading options from ${agent.name}…`;
   else if (installed === false && !catalog) status = `Install ${agent.command} to see its options.`;
-  else if (catalog && catalog.options.length > 0) status = "Used for new chats.";
+  else if (catalog && catalog.options.length === 0) status = `${agent.name} doesn't offer any options.`;
+  else if (catalog) status = "Changes apply to new chats.";
   else status = "";
 
   return (
     <div className="agent-options" aria-busy={reading}>
-      <div className="agent-options-head">
-        <span className="agent-options-title">Options</span>
-        <span className="agent-options-status">{status}</span>
-        {changed && (
-          <button type="button" className="agent-options-reset" onClick={() => onSave(undefined)}>
-            Use {agent.name}'s defaults
-          </button>
-        )}
-        <button
-          type="button"
-          className="icon-button"
-          onClick={() => void refresh()}
-          disabled={reading || installed === false}
-          aria-label={`Read ${agent.name}'s options again`}
-          title="Read the options again"
-        >
-          <RefreshIcon size={16} />
-        </button>
-      </div>
-      {read.status === "failed" && (
-        <p className="agent-options-note" data-tone="error">
-          Couldn't read the options. {read.message}
-        </p>
-      )}
-      {catalog && catalog.options.length === 0 && (
-        <p className="agent-options-note">{agent.name} doesn't offer any options.</p>
-      )}
       {catalog && catalog.options.length > 0 && (
         <div className="option-grid">
           {catalog.options.map((option) => (
@@ -295,7 +326,64 @@ function AgentOptions({ agent, installed, catalog, onCatalog, onSave }: OptionsP
           ))}
         </div>
       )}
+      {read.status === "failed" && (
+        <p className="agent-options-note" data-tone="error">
+          <WithCode text={read.signIn ? read.message : `Couldn't read the options. ${read.message}`} />
+        </p>
+      )}
+      <div className="agent-options-head">
+        <span className="agent-options-status">{status}</span>
+        {changed && (
+          <button type="button" className="agent-options-reset" onClick={() => onSave(undefined)}>
+            Use {agent.name}'s defaults
+          </button>
+        )}
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onRefresh}
+          disabled={reading || installed === false}
+          aria-label={`Read ${agent.name}'s options again`}
+          title="Read the options again"
+        >
+          <RefreshIcon size={16} />
+        </button>
+      </div>
     </div>
+  );
+}
+
+/** Text with its `backticked` parts shown as code. */
+function WithCode({ text }: { text: string }) {
+  return <>{text.split("`").map((part, i) => (i % 2 === 1 ? <code key={i}>{part}</code> : part))}</>;
+}
+
+/** The command that starts the agent's ACP adapter, edited in place. */
+function AgentCommand({ agent, onChange }: { agent: AgentConfig; onChange: (agent: AgentConfig) => void }) {
+  const saved = formatCommandLine(agent.command, agent.args);
+  const [line, setLine] = useState(saved);
+
+  useEffect(() => setLine(saved), [saved]);
+
+  const commit = () => {
+    const [command, ...args] = parseCommandLine(line);
+    if (!command) return setLine(saved);
+    if (command !== agent.command || args.join("\0") !== agent.args.join("\0")) {
+      onChange({ ...agent, command, args });
+    }
+  };
+
+  return (
+    <label className="agent-command">
+      <span>Command</span>
+      <input
+        value={line}
+        spellCheck={false}
+        onChange={(e) => setLine(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      />
+    </label>
   );
 }
 
