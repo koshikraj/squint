@@ -59,14 +59,17 @@ export function ChatBubble(props: Props) {
             onWatch={props.onWatch}
             onStop={props.onStopWatching}
           />
-          <button
-            type="button"
-            className="icon-button"
-            onClick={props.onClose}
-            aria-label="Close"
-          >
-            <CloseIcon />
-          </button>
+          {/* As a window, the title bar has the close button. */}
+          {props.layout === "floating" && (
+            <button
+              type="button"
+              className="icon-button"
+              onClick={props.onClose}
+              aria-label="Close"
+            >
+              <CloseIcon />
+            </button>
+          )}
         </div>
       </header>
 
