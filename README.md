@@ -49,6 +49,15 @@ The settings window opens on launch.
 
 Then press the shortcut anywhere, drag over something and ask.
 
+## Add more snaps
+
+One chat can cover several parts of the screen. While a chat is open, press the camera button in its header, or the shortcut, and drag over something else. The chat stays as it is and gains the new snap.
+
+- Snaps wait above the message box and go with your next message. Remove one with its ×.
+- Dragging again on the same screen replaces a snap you haven't sent yet, so you can fix a selection.
+- Esc while adding goes back to the chat. Close the chat to start a new one.
+- Taking a snap stops **Watch**.
+
 ## Watch live
 
 Press **Watch** in the chat to let the agent see the region as it is now, not just the frozen screenshot. The overlay turns into a normal chat window with a title bar, which you can move aside and resize while you keep using the app underneath.
