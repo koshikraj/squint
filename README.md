@@ -51,7 +51,7 @@ Then press the shortcut anywhere, drag over something and ask.
 
 ## Watch live
 
-Press **Watch** in the chat to let the agent see the region as it is now, not just the frozen screenshot. The overlay turns into a normal chat window you can move aside, and you can keep using the app underneath.
+Press **Watch** in the chat to let the agent see the region as it is now, not just the frozen screenshot. The overlay turns into a normal chat window with a title bar, which you can move aside and resize while you keep using the app underneath.
 
 - Each message you send carries a fresh picture of the region.
 - The agent also gets a `look` tool (Squint's own MCP server, `squint --mcp-look`), so it can check the region again after it changes something.
