@@ -45,7 +45,7 @@ The settings window opens on launch.
 
 1. **Screen capture:** choose Allow screen capture, pick your screen in GNOME's Share screen dialog, and choose Share. GNOME only asks once. After that, each capture grabs a single frame through screen sharing, with no shutter sound or flash; GNOME's screen-sharing icon shows for a moment. If screen sharing isn't available, Squint falls back to GNOME's screenshot service, which plays its shutter sound.
 2. **Shortcut:** pick a shortcut (Super + Shift + S by default) and choose Set shortcut. It runs `squint --capture`.
-3. **Agents:** pick the default agent. Each one starts an ACP adapter, for example `npx -y @agentclientprotocol/claude-agent-acp`. Edit the command to use a different adapter, or add your own.
+3. **Agents:** Claude Code answers by default. To use another agent, open it in the list and choose Make default. Each agent starts an ACP adapter, for example `npx -y @agentclientprotocol/claude-agent-acp`. Open an agent to edit its command and use a different adapter, or add your own.
 
 Then press the shortcut anywhere, drag over something and ask.
 
@@ -53,7 +53,7 @@ Settings is also in the chat: open the agent menu at the top of the chat and cho
 
 ## Agent options
 
-Each agent in Settings lists the options it offers, such as its model, effort, fast mode and permission mode. Squint reads the list from the agent itself, by starting it briefly the first time Settings is on screen. Each option starts at the agent's own default, marked "default"; the refresh button reads the list again.
+Each agent in Settings sits on one line that sums up its main settings, such as "Opus 5.5 · High", or says what's stopping it, such as "Not signed in". Open it to change the options it offers, such as its model, effort, fast mode and permission mode. Squint reads the list from the agent itself, by starting it briefly the first time Settings is on screen. Each option starts at the agent's own default, and the ones you change turn pink. The refresh button reads the list again.
 
 - A change applies to new chats with that agent; Squint sets it right after the session starts.
 - If a saved value isn't offered any more, or another choice rules it out (Claude Code has no fast mode on Haiku), the chat says so and the agent's own setting is used.
