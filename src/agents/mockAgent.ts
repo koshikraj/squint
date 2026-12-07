@@ -30,6 +30,7 @@ export const mockDriver: AgentDriver = async (_agent, _cwd, handlers) => {
 
   const session: AgentSession = {
     supportsImages: true,
+    notes: [],
     async prompt(parts): Promise<StopReason> {
       cancelled = false;
       const text = parts.map((p) => (p.type === "text" ? p.text : "")).join(" ");
