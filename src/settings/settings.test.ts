@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PRESET_AGENTS } from "../agents/presets";
 import type { AgentConfig } from "../agents/types";
-import { normalize, withCurrentPresets } from "./settings";
+import { normalize, removeAgent, withCurrentPresets } from "./settings";
 
 const gemini: AgentConfig = {
   id: "gemini",
@@ -39,5 +39,28 @@ describe("normalize", () => {
     const s = normalize(undefined);
     expect(s.agents.map((a) => a.id)).toEqual(["claude-code", "codex", "antigravity", "grok"]);
     expect(s.catalogs).toEqual({});
+  });
+});
+
+describe("removeAgent", () => {
+  const withMine = normalize({
+    agents: [claude, mine],
+    defaultAgentId: "mine",
+    catalogs: { mine: { options: [], readAt: 1 }, "claude-code": { options: [], readAt: 2 } },
+  });
+
+  it("hands the default to the first agent left when the default is removed", () => {
+    const s = removeAgent(withMine, "mine");
+    expect(s.agents.map((a) => a.id)).not.toContain("mine");
+    expect(s.defaultAgentId).toBe("claude-code");
+  });
+
+  it("keeps the default when another agent is removed", () => {
+    const s = removeAgent({ ...withMine, defaultAgentId: "codex" }, "mine");
+    expect(s.defaultAgentId).toBe("codex");
+  });
+
+  it("forgets the options read from the removed agent", () => {
+    expect(Object.keys(removeAgent(withMine, "mine").catalogs)).toEqual(["claude-code"]);
   });
 });
