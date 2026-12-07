@@ -167,7 +167,7 @@ function AgentRow({
         type="button"
         className="agent-head"
         aria-expanded={open}
-        aria-controls={panelId}
+        aria-controls={open ? panelId : undefined}
         onClick={onToggle}
       >
         <AgentLogo agent={agent} size={26} />
