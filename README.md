@@ -58,6 +58,7 @@ Each agent in Settings sits on one line that sums up its main settings, such as 
 - A change applies to new chats with that agent; Squint sets it right after the session starts.
 - If a saved value isn't offered any more, or another choice rules it out (Claude Code has no fast mode on Haiku), the chat says so and the agent's own setting is used.
 - "Use Claude Code's defaults" (or the agent you're on) clears your changes for that agent.
+- If reading the options fails, say because the agent isn't signed in, Squint tries again when you come back to Settings. An agent that doesn't answer within 2 minutes is stopped.
 
 ## Add more snaps
 
