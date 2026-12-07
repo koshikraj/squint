@@ -26,7 +26,13 @@ import { Squint } from "../mascot/Squint";
 import { ChevronIcon, RefreshIcon } from "../ui/icons";
 import { readOptions } from "./agentOptions";
 import { formatCommandLine, parseCommandLine } from "./commandLine";
-import { useSettings, useTheme, type Settings as SettingsShape, type Theme } from "./settings";
+import {
+  removeAgent,
+  useSettings,
+  useTheme,
+  type Settings as SettingsShape,
+  type Theme,
+} from "./settings";
 import "./settings.css";
 
 const SHORTCUTS = [
@@ -99,7 +105,7 @@ export function Settings() {
               onRemove={
                 isPreset(agent.id)
                   ? undefined
-                  : () => setAgents(settings.agents.filter((a) => a.id !== agent.id))
+                  : () => update((s) => removeAgent(s, agent.id))
               }
             />
           ))}

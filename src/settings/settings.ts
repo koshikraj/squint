@@ -49,6 +49,19 @@ export function normalize(value: Partial<Settings> | undefined): Settings {
   return merged;
 }
 
+/**
+ * Settings without the agent `id` or the options read from it. If it was the
+ * default, the first agent left takes over, as when settings load.
+ */
+export function removeAgent(settings: Settings, id: string): Settings {
+  const agents = settings.agents.filter((a) => a.id !== id);
+  const catalogs = { ...settings.catalogs };
+  delete catalogs[id];
+  const defaultAgentId =
+    settings.defaultAgentId === id ? (agents[0]?.id ?? DEFAULT_AGENT_ID) : settings.defaultAgentId;
+  return { ...settings, agents, defaultAgentId, catalogs };
+}
+
 export async function loadSettings(): Promise<Settings> {
   if (store) return normalize(await store.get<Settings>(KEY));
   try {
