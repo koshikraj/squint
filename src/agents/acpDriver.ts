@@ -7,7 +7,7 @@ import {
   type AgentOption,
 } from "./options";
 import { spawnAgentProcess, type AgentProcess } from "./processBridge";
-import { signInMessage } from "./signIn";
+import { NotSignedIn, signInMessage } from "./signIn";
 import type {
   AgentConfig,
   AgentDriver,
@@ -74,7 +74,7 @@ function connect(proc: AgentProcess, handlers?: AgentHandlers) {
 
 function failure(err: unknown, proc: AgentProcess, agent: AgentConfig): Error {
   const signIn = signInMessage(agent, err);
-  if (signIn) return new Error(signIn);
+  if (signIn) return new NotSignedIn(signIn);
   const detail = proc.stderrTail();
   return new Error(detail ? `${errorText(err)}\n${detail}` : errorText(err));
 }

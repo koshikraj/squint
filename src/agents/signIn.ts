@@ -4,6 +4,11 @@ import type { AgentConfig } from "./types";
 /** ACP's error code for "sign in first". */
 const AUTH_REQUIRED = -32000;
 
+/** The agent needs signing in first. The message says how. */
+export class NotSignedIn extends Error {
+  override name = "NotSignedIn";
+}
+
 /**
  * If `err` is the agent saying it needs signing in, a message that says how;
  * otherwise null.
