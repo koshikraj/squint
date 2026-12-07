@@ -9,6 +9,8 @@ export type AgentConfig = {
   args: string[];
   /** Model, effort and other options picked in settings, set on every new session. */
   options?: SavedOptions;
+  /** The command that signs in to the agent, shown when it says it needs signing in. */
+  signIn?: string;
 };
 
 /** Something the agent reported while working on a prompt. */

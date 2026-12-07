@@ -113,5 +113,12 @@ export async function mockOptions(agent: AgentConfig): Promise<AgentOption[]> {
       pick("mode", "Mode", "agent", ["read-only", "workspace-write", "agent", "agent-full-access"], "mode"),
     ];
   }
+  if (agent.id === "antigravity") {
+    return [
+      pick("model", "Model", "gemini-4-neon", ["gemini-4-neon", "gemini-4-carbon", "claude-sonnet-5-5"], "model"),
+      pick("thought_level", "Thinking Level", "high", ["low", "medium", "high", "xhigh"], "thought_level"),
+      pick("mode", "Mode", "default", ["default", "accept-edits", "auto", "plan"], "mode"),
+    ];
+  }
   return [];
 }
