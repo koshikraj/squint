@@ -49,6 +49,16 @@ The settings window opens on launch.
 
 Then press the shortcut anywhere, drag over something and ask.
 
+Settings is also in the chat: open the agent menu at the top of the chat and choose Settings, or use the tray menu.
+
+## Agent options
+
+Each agent in Settings lists the options it offers, such as its model, effort, fast mode and permission mode. Squint reads the list from the agent itself, by starting it briefly the first time Settings is on screen. Each option starts at the agent's own default, marked "default"; the refresh button reads the list again.
+
+- A change applies to new chats with that agent; Squint sets it right after the session starts.
+- If a saved value isn't offered any more, or another choice rules it out (Claude Code has no fast mode on Haiku), the chat says so and the agent's own setting is used.
+- "Use Claude Code's defaults" (or the agent you're on) clears your changes for that agent.
+
 ## Add more snaps
 
 One chat can cover several parts of the screen. While a chat is open, press the camera button in its header, or the shortcut, and drag over something else. The chat stays as it is and gains the new snap.
