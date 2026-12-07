@@ -185,6 +185,128 @@
   justify-self: end;
 }
 
+/* Agent options */
+
+.agent-options {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding-top: var(--s2);
+  border-top: 1.5px solid var(--edge-color);
+}
+
+.agent-options-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 32px;
+}
+
+.agent-options-title {
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+
+.agent-options-status {
+  flex: 1;
+  color: var(--ink-soft);
+  font-size: var(--text-label);
+}
+
+.agent-options[aria-busy="true"] .agent-options-status::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--pop);
+  animation: options-pulse 900ms ease-in-out infinite alternate;
+}
+
+@keyframes options-pulse {
+  to {
+    scale: 0.5;
+    opacity: 0.5;
+  }
+}
+
+.agent-options-reset {
+  padding: 2px var(--s2);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--pop-strong);
+  font-size: var(--text-label);
+  font-weight: 500;
+}
+
+.agent-options-reset:hover {
+  background: var(--pop-tint);
+}
+
+.agent-options-note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--text-label);
+}
+
+.agent-options-note[data-tone="error"] {
+  color: var(--pop-strong);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.option-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: var(--s2) var(--s3);
+}
+
+.option-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--text-label);
+  font-weight: 500;
+}
+
+.option-field select {
+  min-width: 0;
+  padding: 6px var(--s2);
+  border: 1.5px solid transparent;
+  border-radius: var(--r-soft);
+  background: var(--paper);
+  font-size: var(--text-label);
+  font-weight: 400;
+}
+
+.option-field select:focus {
+  border-color: var(--pop);
+  outline: none;
+}
+
+.option-switch {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  align-self: end;
+  min-height: 34px;
+  padding: 0 var(--s3);
+  border-radius: var(--r-soft);
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.option-switch input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--pop);
+}
+
 .add-agent {
   display: flex;
   flex-direction: column;

@@ -1,5 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AgentLogo } from "../agents/AgentLogo";
+import {
+  shownValue,
+  type AgentCatalog,
+  type AgentOption,
+  type AgentOptionChoice,
+  type SavedOptions,
+} from "../agents/options";
 import { PRESET_AGENTS } from "../agents/presets";
 import type { AgentConfig } from "../agents/types";
 import {
@@ -13,7 +20,8 @@ import {
   type ShortcutState,
 } from "../lib/system";
 import { Squint } from "../mascot/Squint";
-import { CloseIcon } from "../ui/icons";
+import { CloseIcon, RefreshIcon } from "../ui/icons";
+import { readOptions } from "./agentOptions";
 import { formatCommandLine, parseCommandLine } from "./commandLine";
 import { useSettings, useTheme, type Settings as SettingsShape, type Theme } from "./settings";
 import "./settings.css";
@@ -37,6 +45,20 @@ export function Settings() {
   useTheme(settings.theme);
 
   const setAgents = (agents: AgentConfig[]) => update({ ...settings, agents });
+
+  const changeAgent = (next: AgentConfig) =>
+    update((s) => {
+      const prev = s.agents.find((a) => a.id === next.id);
+      const catalogs = { ...s.catalogs };
+      // A different command may be a different agent: read its options again.
+      if (prev && formatCommandLine(prev.command, prev.args) !== formatCommandLine(next.command, next.args)) {
+        delete catalogs[next.id];
+      }
+      return { ...s, catalogs, agents: s.agents.map((a) => (a.id === next.id ? next : a)) };
+    });
+
+  const setCatalog = (id: string, catalog: AgentCatalog) =>
+    update((s) => ({ ...s, catalogs: { ...s.catalogs, [id]: catalog } }));
 
   return (
     <main className="settings">
@@ -62,9 +84,9 @@ export function Settings() {
               agent={agent}
               isDefault={agent.id === settings.defaultAgentId}
               onMakeDefault={() => update({ ...settings, defaultAgentId: agent.id })}
-              onChange={(next) =>
-                setAgents(settings.agents.map((a) => (a.id === agent.id ? next : a)))
-              }
+              onChange={changeAgent}
+              catalog={settings.catalogs[agent.id]}
+              onCatalog={(c) => setCatalog(agent.id, c)}
               onRemove={
                 isPreset(agent.id)
                   ? undefined
@@ -103,10 +125,20 @@ type RowProps = {
   isDefault: boolean;
   onMakeDefault: () => void;
   onChange: (agent: AgentConfig) => void;
+  catalog?: AgentCatalog;
+  onCatalog: (catalog: AgentCatalog) => void;
   onRemove?: () => void;
 };
 
-function AgentRow({ agent, isDefault, onMakeDefault, onChange, onRemove }: RowProps) {
+function AgentRow({
+  agent,
+  isDefault,
+  onMakeDefault,
+  onChange,
+  catalog,
+  onCatalog,
+  onRemove,
+}: RowProps) {
   const saved = formatCommandLine(agent.command, agent.args);
   const [line, setLine] = useState(saved);
   const found = useCommandExists(agent.command);
@@ -156,8 +188,189 @@ function AgentRow({ agent, isDefault, onMakeDefault, onChange, onRemove }: RowPr
           <CloseIcon size={16} />
         </button>
       )}
+      <AgentOptions
+        key={saved}
+        agent={agent}
+        installed={found}
+        catalog={catalog}
+        onCatalog={onCatalog}
+        onSave={(options) => onChange({ ...agent, options })}
+      />
     </li>
   );
+}
+
+type ReadState = { status: "idle" } | { status: "reading" } | { status: "failed"; message: string };
+
+type OptionsProps = {
+  agent: AgentConfig;
+  installed: boolean | null;
+  catalog?: AgentCatalog;
+  onCatalog: (catalog: AgentCatalog) => void;
+  onSave: (options: SavedOptions | undefined) => void;
+};
+
+/**
+ * The model, effort and other options an agent offers, each showing the
+ * agent's own default until changed. The list comes from the agent itself,
+ * read once when settings is on screen and again on refresh.
+ */
+function AgentOptions({ agent, installed, catalog, onCatalog, onSave }: OptionsProps) {
+  const [read, setRead] = useState<ReadState>({ status: "idle" });
+  const visible = usePageVisible();
+  const tried = useRef(false);
+
+  const refresh = async () => {
+    setRead({ status: "reading" });
+    try {
+      onCatalog({ options: await readOptions(agent), readAt: Date.now() });
+      setRead({ status: "idle" });
+    } catch (err) {
+      setRead({ status: "failed", message: err instanceof Error ? err.message : String(err) });
+    }
+  };
+
+  useEffect(() => {
+    if (catalog || !installed || !visible || tried.current) return;
+    tried.current = true;
+    void refresh();
+    // Reads at most once per command; the refresh button reads again.
+  }, [catalog, installed, visible]);
+
+  const save = (option: AgentOption, value: string | boolean) => {
+    const next = { ...agent.options };
+    // Picking the agent's own default means "use the agent's setting".
+    if (value === option.current) delete next[option.id];
+    else next[option.id] = value;
+    onSave(Object.keys(next).length > 0 ? next : undefined);
+  };
+
+  const changed = catalog?.options.some((o) => shownValue(o, agent.options) !== o.current) ?? false;
+  const reading = read.status === "reading";
+
+  let status: string;
+  if (reading) status = `Reading options from ${agent.name}…`;
+  else if (installed === false && !catalog) status = `Install ${agent.command} to see its options.`;
+  else if (catalog && catalog.options.length > 0) status = "Used for new chats.";
+  else status = "";
+
+  return (
+    <div className="agent-options" aria-busy={reading}>
+      <div className="agent-options-head">
+        <span className="agent-options-title">Options</span>
+        <span className="agent-options-status">{status}</span>
+        {changed && (
+          <button type="button" className="agent-options-reset" onClick={() => onSave(undefined)}>
+            Use {agent.name}'s defaults
+          </button>
+        )}
+        <button
+          type="button"
+          className="icon-button"
+          onClick={() => void refresh()}
+          disabled={reading || installed === false}
+          aria-label={`Read ${agent.name}'s options again`}
+          title="Read the options again"
+        >
+          <RefreshIcon size={16} />
+        </button>
+      </div>
+      {read.status === "failed" && (
+        <p className="agent-options-note" data-tone="error">
+          Couldn't read the options. {read.message}
+        </p>
+      )}
+      {catalog && catalog.options.length === 0 && (
+        <p className="agent-options-note">{agent.name} doesn't offer any options.</p>
+      )}
+      {catalog && catalog.options.length > 0 && (
+        <div className="option-grid">
+          {catalog.options.map((option) => (
+            <OptionField
+              key={option.id}
+              option={option}
+              value={shownValue(option, agent.options)}
+              onChange={(v) => save(option, v)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function OptionField({
+  option,
+  value,
+  onChange,
+}: {
+  option: AgentOption;
+  value: string | boolean;
+  onChange: (value: string | boolean) => void;
+}) {
+  if (option.type === "boolean") {
+    return (
+      <label className="option-field option-switch" title={option.description}>
+        <span>{option.name}</span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={value === true}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+      </label>
+    );
+  }
+  // Mark the agent's own default, unless the name already says so.
+  const label = (c: AgentOptionChoice) =>
+    c.value === option.current && !/default/i.test(c.name) ? `${c.name} (default)` : c.name;
+  const groups = groupChoices(option.choices);
+  return (
+    <label className="option-field" title={option.description}>
+      <span>{option.name}</span>
+      <select value={String(value)} onChange={(e) => onChange(e.target.value)}>
+        {groups.map(([group, choices]) =>
+          group ? (
+            <optgroup key={group} label={group}>
+              {choices.map((c) => (
+                <option key={c.value} value={c.value} title={c.description}>
+                  {label(c)}
+                </option>
+              ))}
+            </optgroup>
+          ) : (
+            choices.map((c) => (
+              <option key={c.value} value={c.value} title={c.description}>
+                {label(c)}
+              </option>
+            ))
+          ),
+        )}
+      </select>
+    </label>
+  );
+}
+
+/** Choices in the agent's order, gathered under their group headings. */
+function groupChoices(choices: AgentOptionChoice[]): [string | undefined, AgentOptionChoice[]][] {
+  const groups: [string | undefined, AgentOptionChoice[]][] = [];
+  for (const c of choices) {
+    const last = groups[groups.length - 1];
+    if (last && last[0] === c.group) last[1].push(c);
+    else groups.push([c.group, [c]]);
+  }
+  return groups;
+}
+
+/** Whether this window is on screen. */
+function usePageVisible(): boolean {
+  const [visible, setVisible] = useState(() => document.visibilityState === "visible");
+  useEffect(() => {
+    const onChange = () => setVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", onChange);
+    return () => document.removeEventListener("visibilitychange", onChange);
+  }, []);
+  return visible;
 }
 
 function useCommandExists(command: string): boolean | null {
