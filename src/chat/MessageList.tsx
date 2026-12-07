@@ -1,6 +1,8 @@
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { openLink } from "../lib/links";
+import { isTauri } from "../lib/platform";
 import { Squint } from "../mascot/Squint";
 import { AlertIcon } from "../ui/icons";
 import { PermissionCard } from "./PermissionCard";
@@ -50,11 +52,7 @@ export function MessageList({ items, status, agentName, onAnswer }: Props) {
                 <Markdown
                   remarkPlugins={[remarkGfm]}
                   components={{
-                    a: ({ href, children }) => (
-                      <a href={href} target="_blank" rel="noreferrer">
-                        {children}
-                      </a>
-                    ),
+                    a: ({ href, children }) => <AgentLink href={href}>{children}</AgentLink>,
                   }}
                 >
                   {item.text}
@@ -98,5 +96,23 @@ export function MessageList({ items, status, agentName, onAnswer }: Props) {
       )}
       <div ref={endRef} />
     </div>
+  );
+}
+
+/**
+ * A link in an agent's answer. In the app it opens in the default browser,
+ * since the chat window can't open windows of its own; a browser preview
+ * opens it in a new tab as usual.
+ */
+function AgentLink({ href, children }: { href?: string; children?: ReactNode }) {
+  const open = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (!isTauri) return;
+    e.preventDefault();
+    if (href) void openLink(href).catch((err) => console.error(`Couldn't open ${href}`, err));
+  };
+  return (
+    <a href={href} target="_blank" rel="noreferrer" title={href} onClick={open}>
+      {children}
+    </a>
   );
 }
