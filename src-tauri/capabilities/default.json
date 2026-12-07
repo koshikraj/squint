@@ -3,5 +3,10 @@
   "identifier": "default",
   "description": "Permissions for Squint's windows",
   "windows": ["overlay", "settings"],
-  "permissions": ["core:default", "store:default"]
+  "permissions": [
+    "core:default",
+    "store:default",
+    "opener:allow-open-url",
+    "opener:allow-default-urls"
+  ]
 }
