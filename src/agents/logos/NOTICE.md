@@ -1,6 +1,6 @@
 # Agent logos
 
-`claude-code.svg`, `codex.svg` and `gemini-cli.svg` are from [LobeHub Icons](https://github.com/lobehub/lobe-icons) (`@lobehub/icons-static-svg` 1.104.0), used unchanged under the MIT License below. The logos are trademarks of Anthropic, OpenAI and Google; Squint shows them only to name the agent each one starts.
+`antigravity.svg`, `claude-code.svg`, `codex.svg`, `gemini-cli.svg` and `grok.svg` are from [LobeHub Icons](https://github.com/lobehub/lobe-icons) (`@lobehub/icons-static-svg` 1.104.0), used unchanged under the MIT License below. The logos are trademarks of Google, Anthropic, OpenAI and xAI; Squint shows them only to name the agent each one starts.
 
 ```
 MIT License
