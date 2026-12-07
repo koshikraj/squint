@@ -143,8 +143,21 @@
 }
 
 .switcher-list button:hover,
-.switcher-list button[aria-selected="true"] {
+.switcher-list button[aria-checked="true"] {
   background: var(--mist);
+}
+
+.switcher-divider {
+  height: 1.5px;
+  margin: 6px var(--s2);
+  background: var(--edge-color);
+}
+
+.switcher-list .switcher-settings {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  color: var(--ink-soft);
 }
 
 /* Empty state */

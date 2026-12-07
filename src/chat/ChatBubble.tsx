@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { Squint, type Mood } from "../mascot/Squint";
-import { CameraIcon, ChevronIcon, CloseIcon, EyeIcon } from "../ui/icons";
+import { CameraIcon, ChevronIcon, CloseIcon, EyeIcon, SettingsIcon } from "../ui/icons";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
 import type { ChatItem, ChatStatus, SnapThumb } from "./types";
@@ -25,6 +25,8 @@ type Props = {
   items: ChatItem[];
   status: ChatStatus;
   onSwitchAgent: (id: string) => void;
+  /** Opens Squint's settings window. */
+  onOpenSettings?: () => void;
   onSend: (text: string) => void;
   onStop: () => void;
   onAnswer: (permissionId: string, optionId: string) => void;
@@ -57,6 +59,7 @@ export function ChatBubble(props: Props) {
           agentId={agentId}
           mood={mood}
           onSwitch={props.onSwitchAgent}
+          onOpenSettings={props.onOpenSettings}
         />
         <div className="bubble-header-actions">
           {props.onSnap && (
@@ -221,34 +224,37 @@ type SwitcherProps = {
   agentId: string;
   mood: Mood;
   onSwitch: (id: string) => void;
+  onOpenSettings?: () => void;
 };
 
-function AgentSwitcher({ agents, agentId, mood, onSwitch }: SwitcherProps) {
+/** Picks the agent, and leads to settings for adding or changing agents. */
+function AgentSwitcher({ agents, agentId, mood, onSwitch, onOpenSettings }: SwitcherProps) {
   const [open, setOpen] = useState(false);
   const current = agents.find((a) => a.id === agentId);
+  const hasMenu = agents.length > 1 || onOpenSettings !== undefined;
 
   return (
     <div className="switcher">
       <button
         type="button"
         className="switcher-button"
-        aria-haspopup="listbox"
+        aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        disabled={agents.length < 2}
+        disabled={!hasMenu}
       >
         <Squint size={26} mood={mood} />
         <span>{current?.name ?? "Pick an agent"}</span>
-        {agents.length > 1 && <ChevronIcon size={16} />}
+        {hasMenu && <ChevronIcon size={16} />}
       </button>
       {open && (
-        <ul className="switcher-list" role="listbox" aria-label="Agents">
+        <ul className="switcher-list" role="menu" aria-label="Agent">
           {agents.map((a) => (
-            <li key={a.id}>
+            <li key={a.id} role="none">
               <button
                 type="button"
-                role="option"
-                aria-selected={a.id === agentId}
+                role="menuitemradio"
+                aria-checked={a.id === agentId}
                 onClick={() => {
                   setOpen(false);
                   if (a.id !== agentId) onSwitch(a.id);
@@ -258,6 +264,25 @@ function AgentSwitcher({ agents, agentId, mood, onSwitch }: SwitcherProps) {
               </button>
             </li>
           ))}
+          {onOpenSettings && (
+            <>
+              <li role="separator" className="switcher-divider" />
+              <li role="none">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="switcher-settings"
+                  onClick={() => {
+                    setOpen(false);
+                    onOpenSettings();
+                  }}
+                >
+                  <SettingsIcon size={16} />
+                  Settings
+                </button>
+              </li>
+            </>
+          )}
         </ul>
       )}
     </div>
