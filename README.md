@@ -39,6 +39,22 @@ npm run dev:app
 
 `dev:app` runs the debug build as its own desktop app (`dev.squint.app`). GNOME keys the screenshot permission to that id, so use it instead of `npm run tauri dev` when you want to capture.
 
+## Install
+
+To use Squint without the dev server, build the packages:
+
+```bash
+npm run tauri build -- --bundles deb,rpm
+```
+
+This writes a `.deb` and an `.rpm` to `src-tauri/target/release/bundle/`. On Ubuntu, install the `.deb`:
+
+```bash
+sudo apt install ./src-tauri/target/release/bundle/deb/Squint_0.1.0_amd64.deb
+```
+
+Then open Squint from the app grid and follow First run below. Once the shortcut is set, it also starts Squint when it isn't running. Agents that start through `npx` still need Node.js.
+
 ## First run
 
 The settings window opens on launch.
