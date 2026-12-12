@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Squint
+Comment=Squint at anything on your screen and ask your local agents
+Exec=squint
+Icon=squint
+Categories=Utility;
+StartupWMClass=dev.squint.app
+Terminal=false

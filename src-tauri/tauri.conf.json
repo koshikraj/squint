@@ -57,7 +57,22 @@
       "icons/icon.ico"
     ],
     "category": "Utility",
-    "shortDescription": "Squint at anything on your screen and ask your local agents"
+    "shortDescription": "Squint at anything on your screen and ask your local agents",
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/share/applications/dev.squint.app.desktop": "linux/dev.squint.app.desktop"
+        },
+        "desktopTemplate": "linux/hidden.desktop.hbs",
+        "recommends": ["gstreamer1.0-pipewire", "gstreamer1.0-tools"]
+      },
+      "rpm": {
+        "files": {
+          "/usr/share/applications/dev.squint.app.desktop": "linux/dev.squint.app.desktop"
+        },
+        "desktopTemplate": "linux/hidden.desktop.hbs"
+      }
+    }
   },
   "mainBinaryName": "squint"
 }
