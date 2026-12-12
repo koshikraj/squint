@@ -53,7 +53,7 @@ This writes a `.deb` and an `.rpm` to `src-tauri/target/release/bundle/`. On Ubu
 sudo apt install ./src-tauri/target/release/bundle/deb/Squint_0.1.0_amd64.deb
 ```
 
-Then open Squint from the app grid and follow First run below. Once the shortcut is set, it also starts Squint when it isn't running. Agents that start through `npx` still need Node.js.
+Then open Squint from the app grid and follow First run below. If you ran `npm run dev:app` before installing, its hidden launcher hides the installed one: delete `~/.local/share/applications/dev.squint.app.desktop`, or run `npm run dev:app` once, which removes it. Once the shortcut is set, it also starts Squint when it isn't running. Agents that start through `npx` still need Node.js.
 
 ## First run
 
