@@ -155,3 +155,7 @@ The workflow stops if the tag doesn't match the version in those three files.
 | Overlay | `src/overlay/` | Frozen screenshot, drag to select, bubble placement |
 | Chat UI | `src/chat/` | Bubble, messages, tool chips, permission card, composer |
 | Settings | `src/settings/` | Agents, shortcut, theme, capture permission |
+
+## License
+
+Squint is released under the [MIT License](LICENSE). The agent logos come from LobeHub Icons under their own MIT license and remain their owners' trademarks; see [src/agents/logos/NOTICE.md](src/agents/logos/NOTICE.md).
