@@ -41,7 +41,9 @@ npm run dev:app
 
 ## Install
 
-To use Squint without the dev server, build the packages:
+Released versions are on the [Releases page](https://github.com/koshikraj/squint/releases). On Ubuntu, download the `.deb` and install it with `sudo apt install ./Squint_<version>_amd64.deb`.
+
+To build the packages yourself instead:
 
 ```bash
 npm run tauri build -- --bundles deb,rpm
@@ -120,6 +122,23 @@ To time silent capture on its own (it runs as Squint's app id, so GNOME's permis
 ```bash
 cd src-tauri && cargo build --example grab_frame && systemd-run --user --scope --unit=app-gnome-dev.squint.app-$$ target/debug/examples/grab_frame /tmp/frame.png ~/.config/dev.squint.app/screencast-token /tmp/gst-registry.bin
 ```
+
+## Releasing
+
+1. Set the new version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, run `npm install` and `cargo check` so the lock files follow, and merge it into main.
+2. Tag main with the version and push the tag:
+
+   ```bash
+   git tag v0.1.0
+   ```
+
+   ```bash
+   git push origin v0.1.0
+   ```
+
+3. The Release workflow builds the `.deb` and `.rpm` on Ubuntu 22.04, so they also install on older systems, and attaches them to a draft release. Check it on GitHub and publish it.
+
+The workflow stops if the tag doesn't match the version in those three files.
 
 ## How it fits together
 
