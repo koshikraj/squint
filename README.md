@@ -39,6 +39,24 @@ npm run dev:app
 
 `dev:app` runs the debug build as its own desktop app (`dev.squint.app`). GNOME keys the screenshot permission to that id, so use it instead of `npm run tauri dev` when you want to capture.
 
+## Install
+
+Released versions are on the [Releases page](https://github.com/koshikraj/squint/releases). On Ubuntu, download the `.deb` and install it with `sudo apt install ./Squint_<version>_amd64.deb`.
+
+To build the packages yourself instead:
+
+```bash
+npm run tauri build -- --bundles deb,rpm
+```
+
+This writes a `.deb` and an `.rpm` to `src-tauri/target/release/bundle/`. On Ubuntu, install the `.deb`:
+
+```bash
+sudo apt install ./src-tauri/target/release/bundle/deb/Squint_0.1.0_amd64.deb
+```
+
+Then open Squint from the app grid and follow First run below. If you ran `npm run dev:app` before installing, its hidden launcher hides the installed one: delete `~/.local/share/applications/dev.squint.app.desktop`, or run `npm run dev:app` once, which removes it. Once the shortcut is set, it also starts Squint when it isn't running. Agents that start through `npx` still need Node.js.
+
 ## First run
 
 The settings window opens on launch.
@@ -104,6 +122,23 @@ To time silent capture on its own (it runs as Squint's app id, so GNOME's permis
 ```bash
 cd src-tauri && cargo build --example grab_frame && systemd-run --user --scope --unit=app-gnome-dev.squint.app-$$ target/debug/examples/grab_frame /tmp/frame.png ~/.config/dev.squint.app/screencast-token /tmp/gst-registry.bin
 ```
+
+## Releasing
+
+1. Set the new version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, run `npm install` and `cargo check` so the lock files follow, and merge it into main.
+2. Tag main with the version and push the tag:
+
+   ```bash
+   git tag v0.1.0
+   ```
+
+   ```bash
+   git push origin v0.1.0
+   ```
+
+3. The Release workflow builds the `.deb` and `.rpm` on Ubuntu 22.04, so they also install on older systems, and attaches them to a draft release. Check it on GitHub and publish it.
+
+The workflow stops if the tag doesn't match the version in those three files.
 
 ## How it fits together
 

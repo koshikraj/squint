@@ -1,0 +1,75 @@
+# Builds Squint's Linux packages when a version tag (v0.1.0, v0.2.0, …) is
+# pushed and attaches them to a draft GitHub Release to review and publish.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    # The oldest Ubuntu GitHub still offers, so the packages install on
+    # 22.04 and newer (a build links against its system's libraries).
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches the app's version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          npm_version=$(node -p "require('./package.json').version")
+          tauri_version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          cargo_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' src-tauri/Cargo.toml | head -1)
+          echo "tag $tag, package.json $npm_version, tauri.conf.json $tauri_version, Cargo.toml $cargo_version"
+          if [ "$tag" != "$npm_version" ] || [ "$tag" != "$tauri_version" ] || [ "$tag" != "$cargo_version" ]; then
+            echo "::error::Tag v$tag doesn't match the version in package.json, tauri.conf.json and Cargo.toml."
+            exit 1
+          fi
+
+      - name: Install system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      - name: Check
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Build the packages and draft the release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Squint ${{ github.ref_name }}
+          releaseBody: |
+            Squint for Linux (GNOME on Wayland). On Ubuntu, download the `.deb` and install it:
+
+            ```bash
+            sudo apt install ./Squint_*_amd64.deb
+            ```
+
+            Then open Squint from the app grid. Fedora and other rpm-based systems can try the `.rpm`.
+          releaseDraft: true
+          prerelease: false
+          # No AppImage yet: nothing installs its launcher under Squint's app
+          # id, which GNOME needs before it allows capture.
+          args: --bundles deb,rpm
