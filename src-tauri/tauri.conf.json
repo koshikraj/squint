@@ -58,6 +58,8 @@
     ],
     "category": "Utility",
     "shortDescription": "Squint at anything on your screen and ask your local agents",
+    "license": "MIT",
+    "licenseFile": "../LICENSE",
     "linux": {
       "deb": {
         "files": {
