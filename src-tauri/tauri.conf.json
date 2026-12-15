@@ -63,7 +63,8 @@
     "linux": {
       "deb": {
         "files": {
-          "/usr/share/applications/dev.squint.app.desktop": "linux/dev.squint.app.desktop"
+          "/usr/share/applications/dev.squint.app.desktop": "linux/dev.squint.app.desktop",
+          "/usr/share/doc/squint/copyright": "../LICENSE"
         },
         "desktopTemplate": "linux/hidden.desktop.hbs",
         "recommends": ["gstreamer1.0-pipewire", "gstreamer1.0-tools"]
