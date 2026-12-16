@@ -1,4 +1,5 @@
 import type { PermissionChoice, ToolStatus } from "../chat/types";
+import type { Opened } from "./openSession";
 import type { SavedOptions } from "./options";
 
 /** An agent the person has set up, started with `command args…`. */
@@ -47,6 +48,8 @@ export type StopReason = "end_turn" | "cancelled" | "max_tokens" | "refusal" | s
 export interface AgentSession {
   /** The agent's own id for the session, used to pick the chat up again later. */
   readonly id: string;
+  /** Whether the agent picked up the session asked for, or started a new one. */
+  readonly opened: Opened;
   /** Whether the agent accepts images directly in prompts. */
   readonly supportsImages: boolean;
   /** Things to tell the person about starting the session, such as a saved option that no longer applies. */
@@ -56,9 +59,13 @@ export interface AgentSession {
   close(): void;
 }
 
-/** Starts an agent and opens a session in `cwd`. */
+/**
+ * Starts an agent and opens a session in `cwd`: the session `resumeId` if the
+ * agent can pick it up, otherwise a new one.
+ */
 export type AgentDriver = (
   agent: AgentConfig,
   cwd: string,
   handlers: AgentHandlers,
+  resumeId?: string | null,
 ) => Promise<AgentSession>;

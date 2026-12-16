@@ -7,6 +7,7 @@ import {
   toAgentOptions,
   type AgentOption,
 } from "./options";
+import { openSession } from "./openSession";
 import { spawnAgentProcess, type AgentProcess } from "./processBridge";
 import { NotSignedIn, signInMessage } from "./signIn";
 import type {
@@ -76,7 +77,31 @@ function connect(proc: AgentProcess, handlers?: AgentHandlers) {
     return created;
   };
 
-  return { conn, initialize, newSession };
+  /** Picks up an earlier session; the agent keeps what was said. */
+  const resumeSession = async (sessionId: string, cwd: string, mcpServers: acp.McpServer[]) => {
+    const res = await conn.agent.request<acp.ResumeSessionResponse, acp.ResumeSessionRequest>(
+      "session/resume",
+      { sessionId, cwd, mcpServers },
+    );
+    state.sessionId = sessionId;
+    return { sessionId, configOptions: res.configOptions };
+  };
+
+  /**
+   * Loads an earlier session. The agent replays the conversation first, which
+   * Squint already shows, so it's dropped: the session isn't the one updates
+   * are shown for until the load finishes.
+   */
+  const loadSession = async (sessionId: string, cwd: string, mcpServers: acp.McpServer[]) => {
+    const res = await conn.agent.request<acp.LoadSessionResponse, acp.LoadSessionRequest>(
+      "session/load",
+      { sessionId, cwd, mcpServers },
+    );
+    state.sessionId = sessionId;
+    return { sessionId, configOptions: res.configOptions };
+  };
+
+  return { conn, initialize, newSession, resumeSession, loadSession };
 }
 
 function failure(err: unknown, proc: AgentProcess, agent: AgentConfig): Error {
@@ -88,13 +113,13 @@ function failure(err: unknown, proc: AgentProcess, agent: AgentConfig): Error {
 
 /**
  * Starts an agent over the Agent Client Protocol: spawns its adapter, runs
- * `initialize` and `session/new`, sets the options saved for it, and maps
- * `session/update` into chat updates.
+ * `initialize`, picks up the session `resumeId` or opens a new one, sets the
+ * options saved for it, and maps `session/update` into chat updates.
  */
-export const acpDriver: AgentDriver = async (agent, cwd, handlers) => {
+export const acpDriver: AgentDriver = async (agent, cwd, handlers, resumeId) => {
   const proc = await spawnAgentProcess(agent.command, agent.args, cwd);
   let closing = false;
-  const { conn, initialize, newSession } = connect(proc, handlers);
+  const { conn, initialize, newSession, resumeSession, loadSession } = connect(proc, handlers);
 
   void proc.exited.then((code) => {
     conn.close();
@@ -113,7 +138,18 @@ export const acpDriver: AgentDriver = async (agent, cwd, handlers) => {
     const mcpServers: acp.McpServer[] = look
       ? [{ name: "squint", command: look.command, args: look.args, env: [] }]
       : [];
-    const created = await newSession(cwd, mcpServers);
+    const caps = init.agentCapabilities;
+    const { how, session: created } = await openSession<{
+      sessionId: string;
+      configOptions?: acp.SessionConfigOption[] | null;
+    }>({
+      resume:
+        resumeId && caps?.sessionCapabilities?.resume
+          ? () => resumeSession(resumeId, cwd, mcpServers)
+          : undefined,
+      load: resumeId && caps?.loadSession ? () => loadSession(resumeId, cwd, mcpServers) : undefined,
+      create: () => newSession(cwd, mcpServers),
+    });
     const id = created.sessionId;
 
     const notes = await applySavedOptions(
@@ -135,6 +171,7 @@ export const acpDriver: AgentDriver = async (agent, cwd, handlers) => {
 
     const session: AgentSession = {
       id,
+      opened: how,
       supportsImages: Boolean(init.agentCapabilities?.promptCapabilities?.image),
       notes,
       async prompt(parts) {
