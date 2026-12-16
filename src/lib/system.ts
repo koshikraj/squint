@@ -66,7 +66,3 @@ export async function installShortcut(binding: string): Promise<void> {
   }
   await invoke("install_shortcut", { binding });
 }
-
-export async function openSettingsWindow(): Promise<void> {
-  if (isTauri) await invoke("open_settings");
-}

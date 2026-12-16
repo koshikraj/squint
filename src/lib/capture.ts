@@ -50,30 +50,26 @@ let previewSnaps = 0;
  * Calls `onReady` with the latest capture and every new one.
  * Returns a function that stops listening.
  */
-export function watchCaptures(
-  onReady: (c: Capture) => void,
-  onError: (message: string) => void,
-): () => void {
+export function watchCaptures(onReady: (c: Capture) => void): () => void {
   if (!isTauri) {
     previewListeners.add(onReady);
-    const t = window.setTimeout(() => onReady(MOCK), 50);
+    // `#overlay` opens the preview on the sample screen.
+    const t =
+      window.location.hash === "#overlay" ? window.setTimeout(() => onReady(MOCK), 50) : undefined;
     return () => {
       window.clearTimeout(t);
       previewListeners.delete(onReady);
     };
   }
   let stopped = false;
-  const unlisten = Promise.all([
-    listen<CapturePayload>("capture:ready", (e) => onReady(withSrc(e.payload))),
-    listen<string>("capture:error", (e) => onError(e.payload)),
-  ]);
-  // The first capture can land before this window has loaded.
+  const unlisten = listen<CapturePayload>("capture:ready", (e) => onReady(withSrc(e.payload)));
+  // The first capture can land before the page has loaded.
   invoke<CapturePayload | null>("current_capture").then((c) => {
     if (c && !stopped) onReady(withSrc(c));
   });
   return () => {
     stopped = true;
-    unlisten.then((fns) => fns.forEach((f) => f()));
+    void unlisten.then((f) => f());
   };
 }
 
@@ -88,10 +84,10 @@ export async function cropCapture(
 }
 
 /**
- * Captures the screen again, to add another part of it to the open chat. The
- * new capture arrives through `watchCaptures`.
+ * Captures the screen, for a new chat or another snap for the open one. The
+ * capture arrives through `watchCaptures`.
  */
-export async function takeSnap(): Promise<void> {
+export async function startCapture(): Promise<void> {
   if (isTauri) return invoke("take_snap");
   window.setTimeout(() => {
     const c = { ...MOCK, id: `preview-${++previewSnaps}` };
@@ -101,15 +97,6 @@ export async function takeSnap(): Promise<void> {
 
 /** A crop as an image URL, for thumbnails. */
 export const cropDataUrl = (crop: Crop) => `data:image/png;base64,${crop.base64}`;
-
-/** Shows the overlay window once its screenshot has loaded. */
-export async function revealOverlay(): Promise<void> {
-  if (isTauri) await invoke("show_overlay");
-}
-
-export async function closeOverlay(): Promise<void> {
-  if (isTauri) await invoke("hide_overlay");
-}
 
 async function cropInBrowser(capture: Capture, r: PixelRect): Promise<Crop> {
   const img = new Image();
