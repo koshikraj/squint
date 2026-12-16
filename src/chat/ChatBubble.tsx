@@ -22,8 +22,13 @@ type Props = {
   style?: CSSProperties;
   origin?: string;
   watch: WatchState;
-  onWatch: () => void;
+  /** Without it, there's no region to watch and no Watch button. */
+  onWatch?: () => void;
   onStopWatching: () => void;
+  /** Overrides the message box's hint. */
+  placeholder?: string;
+  /** Turns the message box off, e.g. when no agent can answer. */
+  readOnly?: boolean;
   agents: AgentOption[];
   agentId: string;
   items: ChatItem[];
@@ -86,11 +91,13 @@ export function ChatBubble(props: Props) {
               <CameraIcon />
             </button>
           )}
-          <WatchButton
-            watch={props.watch}
-            onWatch={props.onWatch}
-            onStop={props.onStopWatching}
-          />
+          {(props.onWatch || props.watch !== "off") && (
+            <WatchButton
+              watch={props.watch}
+              onWatch={props.onWatch ?? (() => {})}
+              onStop={props.onStopWatching}
+            />
+          )}
           {props.layout === "floating" && props.onOpenInWindow && (
             <button
               type="button"
@@ -149,12 +156,14 @@ export function ChatBubble(props: Props) {
 
       <Composer
         busy={status === "thinking"}
+        disabled={props.readOnly}
         placeholder={
-          status === "connecting"
+          props.placeholder ??
+          (status === "connecting"
             ? `Starting ${agentName}…`
             : status === "error"
               ? `Send a message to start ${agentName} again`
-              : `Ask ${agentName} about this`
+              : `Ask ${agentName} about this`)
         }
         onSend={props.onSend}
         onStop={props.onStop}
