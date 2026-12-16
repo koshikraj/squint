@@ -49,8 +49,11 @@ export function applyUpdate(items: ChatItem[], u: AgentUpdate): ChatItem[] {
   return [...items.slice(0, i), next, ...items.slice(i + 1)];
 }
 
-/** One conversation. A new one, or a different agent, starts a fresh session. */
-export type ChatKey = { id: number; cwd: string };
+/**
+ * One conversation, saved in its own folder, where the agent runs. A new one,
+ * or a different agent, starts a fresh session.
+ */
+export type ChatKey = { id: string; cwd: string };
 
 type Options = {
   agent: AgentConfig | null;
@@ -127,7 +130,11 @@ export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
   statusRef.current = status;
   // Bumped to restart the agent after it failed to start or stopped.
   const [attempt, setAttempt] = useState(0);
-  const started = useRef<{ chatId: number | null; agentId?: string; attempt: number }>({
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  // The chat `items` belong to. Right after the chat changes it still names
+  // the old one, until the new session starts and clears them.
+  const [itemsChatId, setItemsChatId] = useState<string | null>(null);
+  const started = useRef<{ chatId: string | null; agentId?: string; attempt: number }>({
     chatId: null,
     attempt: 0,
   });
@@ -198,6 +205,7 @@ export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
       notice(`Starting ${current.name} again…`, "info");
     } else {
       setItems([]);
+      setItemsChatId(chat.id);
       queue.current = [];
     }
     // A new session hasn't seen this chat's snaps yet.
@@ -205,6 +213,7 @@ export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
     seen.current = [];
     imagesShown.current = false;
     setStatus("connecting");
+    setSessionId(null);
 
     const handlers: AgentHandlers = {
       onUpdate: (u) => {
@@ -232,6 +241,7 @@ export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
       .then(async (s) => {
         if (!alive) return s.close();
         session.current = s;
+        setSessionId(s.id);
         setStatus("ready");
         for (const note of s.notes) notice(note, "info");
         while (queue.current.length > 0 && session.current === s) {
@@ -265,6 +275,7 @@ export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
           id: nextId("u"),
           text,
           images: snaps.length > 0 ? snaps.map(cropDataUrl) : undefined,
+          snapPaths: snaps.length > 0 ? snaps.map((c) => c.path) : undefined,
         },
       ]);
       const message = { text, snaps };
@@ -296,7 +307,7 @@ export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
     );
   }, []);
 
-  return { items, status, send, stop, answer, notice };
+  return { items, itemsChatId, status, sessionId, send, stop, answer, notice };
 }
 
 function message(err: unknown): string {

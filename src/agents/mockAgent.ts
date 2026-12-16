@@ -31,6 +31,7 @@ export const mockDriver: AgentDriver = async (_agent, _cwd, handlers) => {
   let cancelled = false;
 
   const session: AgentSession = {
+    id: `preview-${Date.now()}`,
     supportsImages: true,
     notes: [],
     async prompt(parts): Promise<StopReason> {

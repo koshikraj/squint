@@ -26,6 +26,8 @@ import { ChatBubble, type WatchState } from "../chat/ChatBubble";
 import { acpDriver } from "../agents/acpDriver";
 import { mockDriver } from "../agents/mockAgent";
 import { useAgentChat, type ChatKey } from "../agents/useAgentChat";
+import { createChat, keepSnap } from "../chats/store";
+import { useChatSaver } from "../chats/useChatSaver";
 import { useSettings, useTheme } from "../settings/settings";
 import {
   isUsableSelection,
@@ -55,10 +57,7 @@ type Before = {
   selectionSnap: string | null;
 };
 
-let chatCount = 0;
 let snapCount = 0;
-
-const dirname = (path: string) => path.slice(0, path.lastIndexOf("/")) || "/";
 
 export function Overlay() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -95,6 +94,15 @@ export function Overlay() {
     liveFrame: watch === "on" && crop ? () => lookLive(crop) : null,
   });
   const notice = chat.notice;
+  useChatSaver({
+    chat: chatKey,
+    agent,
+    items: chat.items,
+    itemsChatId: chat.itemsChatId,
+    sessionId: chat.sessionId,
+  });
+  // Snaps already sent in this chat, carried into a new chat when the agent changes.
+  const sentSnaps = useRef<Crop[]>([]);
 
   useEffect(() => {
     if (layout === "window") document.documentElement.dataset.layout = "window";
@@ -121,6 +129,7 @@ export function Overlay() {
     setLayout("floating");
     setChatKey(null);
     setSnaps([]);
+    sentSnaps.current = [];
     setAdding(null);
     selectionSnap.current = null;
     void stopLive();
@@ -265,9 +274,11 @@ export function Overlay() {
     try {
       const result = await cropCapture(capture, px);
       if (gen !== selectionGen.current) return;
+      // The first snap starts a chat in a folder of its own; later ones join it.
+      const created = latest.current.chatKey ? null : await createChat();
+      if (gen !== selectionGen.current) return;
       setCrop(result);
-      // The first snap starts the chat; later ones join it.
-      setChatKey((k) => k ?? { id: ++chatCount, cwd: dirname(result.path) });
+      if (created) setChatKey((k) => k ?? { id: created.id, cwd: created.dir });
       const snap = { id: `snap${++snapCount}`, crop: result };
       const replaced = selectionSnap.current;
       selectionSnap.current = snap.id;
@@ -281,8 +292,31 @@ export function Overlay() {
   const active = drag ? rectFromDrag(drag.start, drag.current) : selection;
 
   const send = (text: string) => {
-    chat.send(text, snaps.map((s) => s.crop));
+    const crops = snaps.map((s) => s.crop);
     setSnaps([]);
+    if (!chatKey) return chat.send(text, crops);
+    // Each snap is copied into the chat's folder first, so the chat keeps it.
+    void Promise.all(crops.map((c) => keepSnap(chatKey.id, c).catch(() => c))).then((kept) => {
+      sentSnaps.current.push(...kept);
+      chat.send(text, kept);
+    });
+  };
+
+  /**
+   * Each saved chat is one conversation with one agent. Once something has
+   * been sent, switching agents starts a new chat, and the snaps come along.
+   */
+  const switchAgent = (id: string) => {
+    if (!chatKey || !chat.items.some((it) => it.kind === "user")) return setAgentId(id);
+    const carried = sentSnaps.current.map((crop) => ({ id: `snap${++snapCount}`, crop }));
+    void createChat()
+      .then((next) => {
+        sentSnaps.current = [];
+        setChatKey({ id: next.id, cwd: next.dir });
+        setSnaps((prev) => [...carried, ...prev]);
+        setAgentId(id);
+      })
+      .catch(() => setAgentId(id));
   };
 
   const bubbleProps = {
@@ -293,7 +327,7 @@ export function Overlay() {
     watch,
     onWatch: () => void startWatching(),
     onStopWatching: () => void stopWatching(),
-    onSwitchAgent: setAgentId,
+    onSwitchAgent: switchAgent,
     onOpenSettings: () => void openSettingsWindow(),
     onSend: send,
     onStop: chat.stop,

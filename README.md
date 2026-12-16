@@ -96,6 +96,14 @@ Press **Watch** in the chat to let the agent see the region as it is now, not ju
 - Squint keeps screen sharing on while watching, so GNOME's screen-sharing icon stays visible. Frames are saved only when the region changes, at most 4 a second.
 - Press **Watching** to stop, or close the chat window.
 
+## Saved chats
+
+Squint keeps every chat once you've sent something. To see them, open Settings and choose **Chats**; click one to read it. Saved chats are read-only for now.
+
+- Each chat has its own folder in `~/.local/share/dev.squint.app/chats/`, holding `chat.json` (the messages, the agent and its session id) and a copy of each snap you sent. Nothing leaves your machine; delete a folder to forget that chat.
+- The agent runs in the chat's folder, so it can open the snaps there.
+- Each chat is one conversation with one agent. Switching agents after you've sent something starts a new chat, and your snaps come along to the new one.
+
 ## Preview the UI in a browser
 
 `npm run dev` also serves the UI with a pretend agent and a sample screenshot, which is handy for design work:
@@ -154,6 +162,7 @@ The workflow stops if the tag doesn't match the version in those three files.
 | Chat state | `src/agents/useAgentChat.ts` | Turns agent updates into the chat transcript |
 | Overlay | `src/overlay/` | Frozen screenshot, drag to select, bubble placement |
 | Chat UI | `src/chat/` | Bubble, messages, tool chips, permission card, composer |
+| Saved chats | `src-tauri/src/chats.rs`, `src/chats/`, `src/home/` | Chat folders on disk, saving as you go, the chat list |
 | Settings | `src/settings/` | Agents, shortcut, theme, capture permission |
 
 ## License
