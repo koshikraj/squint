@@ -22,7 +22,7 @@ let failuresLeft = new URLSearchParams(window.location.search).has("fail-start")
  * asks permission to run a command when the prompt mentions running or fixing,
  * then streams a canned answer.
  */
-export const mockDriver: AgentDriver = async (_agent, _cwd, handlers) => {
+export const mockDriver: AgentDriver = async (_agent, _cwd, handlers, resumeId) => {
   await sleep(700);
   if (failuresLeft > 0) {
     failuresLeft--;
@@ -31,7 +31,9 @@ export const mockDriver: AgentDriver = async (_agent, _cwd, handlers) => {
   let cancelled = false;
 
   const session: AgentSession = {
-    id: `preview-${Date.now()}`,
+    // The pretend agent remembers every chat it had.
+    id: resumeId ?? `preview-${Date.now()}`,
+    opened: resumeId ? "resumed" : "new",
     supportsImages: true,
     notes: [],
     async prompt(parts): Promise<StopReason> {
