@@ -1,5 +1,6 @@
 mod agent;
 mod capture;
+mod chats;
 #[cfg(target_os = "linux")]
 mod mcp;
 #[cfg(target_os = "linux")]
@@ -146,6 +147,11 @@ pub fn run() {
             agent::agent_kill,
             agent::command_exists,
             agent::options_workdir,
+            chats::chat_create,
+            chats::chat_save,
+            chats::chat_load,
+            chats::chats_list,
+            chats::chat_keep_snap,
             shortcut::shortcut_status,
             shortcut::install_shortcut,
         ])

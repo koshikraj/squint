@@ -41,7 +41,8 @@
       "assetProtocol": {
         "enable": true,
         "scope": [
-          "$APPCACHE/captures/**"
+          "$APPCACHE/captures/**",
+          "$APPDATA/chats/**"
         ]
       }
     }
