@@ -134,6 +134,7 @@ export const acpDriver: AgentDriver = async (agent, cwd, handlers) => {
     );
 
     const session: AgentSession = {
+      id,
       supportsImages: Boolean(init.agentCapabilities?.promptCapabilities?.image),
       notes,
       async prompt(parts) {

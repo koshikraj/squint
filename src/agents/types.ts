@@ -45,6 +45,8 @@ export type PromptPart =
 export type StopReason = "end_turn" | "cancelled" | "max_tokens" | "refusal" | string;
 
 export interface AgentSession {
+  /** The agent's own id for the session, used to pick the chat up again later. */
+  readonly id: string;
   /** Whether the agent accepts images directly in prompts. */
   readonly supportsImages: boolean;
   /** Things to tell the person about starting the session, such as a saved option that no longer applies. */
