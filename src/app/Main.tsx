@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatBubble } from "../chat/ChatBubble";
-import { chatTitle, startedLabel } from "../chats/saved";
+import { chatTitle, startedLabel, type ChatSummary, type SavedChat } from "../chats/saved";
 import { useChatList } from "../chats/useChatList";
 import { useLiveChat } from "../chats/useLiveChat";
 import { cropCapture, cropDataUrl, startCapture, watchCaptures, type PixelRect } from "../lib/capture";
@@ -9,6 +9,7 @@ import { capturePermission, shortcutState, watchCaptureErrors } from "../lib/sys
 import { hideWindow, onAppOpen, onWindowClosed, revealCapture, showApp } from "../lib/window";
 import { CaptureView, type BubbleProps, type Shot } from "../overlay/CaptureView";
 import type { Rect } from "../overlay/geometry";
+import { ChatView } from "../home/ChatView";
 import type { CaptureError } from "../settings/Settings";
 import { useSettings, useTheme } from "../settings/settings";
 import { AppShell } from "./AppShell";
@@ -222,13 +223,43 @@ export function Main() {
     void startCapture();
   };
 
+  /** Makes a saved chat the open one; its agent picks it up. */
+  const pickUp = (saved: SavedChat, dir: string, message?: string) => {
+    selectionGen.current++;
+    // The open chat's region, if any, belongs to that chat.
+    setShot(null);
+    live.resume(saved, dir, message);
+    setScreen({ name: "live" });
+  };
+
+  const savedChat = (chat: ChatSummary) => (
+    <ChatView
+      key={chat.id}
+      chat={chat}
+      agents={settings.agents}
+      onContinue={(saved, message) => pickUp(saved, chat.dir, message)}
+      onSnap={(saved) => {
+        pickUp(saved, chat.dir);
+        intent.current = "add";
+        void startCapture();
+      }}
+      onSwitchAgent={(saved, agentId) => {
+        selectionGen.current++;
+        setShot(null);
+        void live.startFrom(saved, chat.dir, agentId).then(() => setScreen({ name: "live" }));
+      }}
+      onOpenSettings={() => setScreen({ name: "settings" })}
+    />
+  );
+
   const bubble: BubbleProps = {
     agents: settings.agents,
     agentId: live.agent.id,
     items: live.items,
     status: live.status,
     watch: live.watch,
-    onWatch: () => void startWatching(),
+    // Watching needs a region selected in this session.
+    onWatch: shot?.pixelRect ? () => void startWatching() : undefined,
     onStopWatching: () => void live.stopWatching(),
     onSwitchAgent: live.switchAgent,
     onOpenSettings: () => toApp({ name: "settings" }),
@@ -279,6 +310,7 @@ export function Main() {
           {...bubble}
         />
       }
+      savedChat={savedChat}
       onNewCapture={newCapture}
       captureError={captureError}
     />

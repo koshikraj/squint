@@ -1,17 +1,33 @@
 import { useEffect, useState } from "react";
-import { AgentLogo } from "../agents/AgentLogo";
-import { ChatTitle } from "../chat/ChatBubble";
-import { MessageList } from "../chat/MessageList";
+import type { AgentIdentity } from "../agents/AgentLogo";
+import { ChatBubble } from "../chat/ChatBubble";
 import type { ChatItem } from "../chat/types";
-import { fromSavedItems, startedLabel, type ChatSummary } from "../chats/saved";
+import { fromSavedItems, startedLabel, type ChatSummary, type SavedChat } from "../chats/saved";
 import { loadChat, onChatsChanged, snapUrl } from "../chats/store";
 import "../chat/chat.css";
 import "./home.css";
 
 const ignore = () => {};
 
-/** A saved chat, laid out like the open chat. Read-only for now. */
-export function ChatView({ chat }: { chat: ChatSummary }) {
+type Props = {
+  chat: ChatSummary;
+  agents: AgentIdentity[];
+  /** Picks the chat up again with its agent, sending `message`. */
+  onContinue: (saved: SavedChat, message: string) => void;
+  /** Picks the chat up again to add a snap to it. */
+  onSnap: (saved: SavedChat) => void;
+  /** Carries the chat's snaps into a new chat with another agent. */
+  onSwitchAgent: (saved: SavedChat, agentId: string) => void;
+  onOpenSettings: () => void;
+};
+
+/**
+ * A saved chat, laid out like the open chat. Nothing runs until you send
+ * something or take a snap; then it becomes the open chat and its agent
+ * picks it up.
+ */
+export function ChatView({ chat, agents, onContinue, onSnap, onSwitchAgent, onOpenSettings }: Props) {
+  const [saved, setSaved] = useState<SavedChat | null>(null);
   const [items, setItems] = useState<ChatItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,9 +35,10 @@ export function ChatView({ chat }: { chat: ChatSummary }) {
     let alive = true;
     const refresh = () =>
       loadChat(chat.id)
-        .then((saved) => {
+        .then((loaded) => {
           if (!alive) return;
-          setItems(fromSavedItems(saved.items, (name) => snapUrl(chat.dir, name)));
+          setSaved(loaded);
+          setItems(fromSavedItems(loaded.items, chat.dir, snapUrl));
           setError(null);
         })
         .catch((err) => alive && setError(String(err)));
@@ -33,22 +50,39 @@ export function ChatView({ chat }: { chat: ChatSummary }) {
     };
   }, [chat.id, chat.dir]);
 
+  if (error) {
+    return <p className="settings-banner chat-view-error">Couldn't open this chat. {error}</p>;
+  }
+  if (!saved || !items) return null;
+
+  // An agent that was removed from Settings can't pick the chat up.
+  const known = agents.some((a) => a.id === saved.agentId);
+  const listed = known ? agents : [...agents, { id: saved.agentId, name: saved.agentName }];
+
   return (
-    <section className="bubble" data-layout="window" aria-labelledby="chat-view-title">
-      <header className="bubble-header">
-        <ChatTitle id="chat-view-title" title={chat.title} subtitle={startedLabel(chat.createdAt)} />
-        <div className="bubble-header-actions">
-          <span className="chat-view-agent">
-            <AgentLogo agent={{ id: chat.agentId, name: chat.agentName }} size={18} />
-            {chat.agentName}
-          </span>
-        </div>
-      </header>
-      {error && <p className="settings-banner chat-view-error">Couldn't open this chat. {error}</p>}
-      {items && (
-        <MessageList items={items} status="ready" agentName={chat.agentName} onAnswer={ignore} />
-      )}
-      <p className="bubble-readonly">Saved chats are read-only for now.</p>
-    </section>
+    <ChatBubble
+      layout="window"
+      title={saved.title}
+      subtitle={startedLabel(saved.createdAt)}
+      agents={listed}
+      agentId={saved.agentId}
+      items={items}
+      status="ready"
+      watch="off"
+      onStopWatching={ignore}
+      onSwitchAgent={(id) => onSwitchAgent(saved, id)}
+      onOpenSettings={onOpenSettings}
+      onSend={(text) => onContinue(saved, text)}
+      readOnly={!known}
+      onStop={ignore}
+      onAnswer={ignore}
+      onClose={ignore}
+      onSnap={known ? () => onSnap(saved) : undefined}
+      placeholder={
+        known
+          ? `Carry on with ${saved.agentName}`
+          : `${saved.agentName} isn't one of your agents now. Pick another above to carry on.`
+      }
+    />
   );
 }
