@@ -265,7 +265,7 @@ function AgentSwitcher({ agents, agentId, mood, onSwitch, onOpenSettings }: Swit
             </span>
           )}
         </span>
-        <span>{current?.name ?? "Pick an agent"}</span>
+        <span className="switcher-name">{current?.name ?? "Pick an agent"}</span>
         {hasMenu && <ChevronIcon size={16} />}
       </button>
       {open && (
