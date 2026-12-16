@@ -1,30 +1,17 @@
-import { useEffect, useState } from "react";
 import { AgentLogo } from "../agents/AgentLogo";
 import { groupByDay, whenLabel, type ChatSummary } from "../chats/saved";
-import { listChats, onChatsChanged, snapUrl } from "../chats/store";
+import { snapUrl } from "../chats/store";
+import type { ChatListState } from "../chats/useChatList";
 import { Squint } from "../mascot/Squint";
 import "./home.css";
 
-type Load = { status: "loading" } | { status: "ready"; chats: ChatSummary[] } | { status: "failed"; message: string };
+type Props = {
+  load: ChatListState;
+  onOpen: (chat: ChatSummary) => void;
+};
 
 /** Every saved chat as a card with its first snap, newest first, split into today and earlier. */
-export function ChatList({ onOpen }: { onOpen: (chat: ChatSummary) => void }) {
-  const [load, setLoad] = useState<Load>({ status: "loading" });
-
-  useEffect(() => {
-    let alive = true;
-    const refresh = () =>
-      listChats()
-        .then((chats) => alive && setLoad({ status: "ready", chats }))
-        .catch((err) => alive && setLoad({ status: "failed", message: String(err) }));
-    void refresh();
-    const stop = onChatsChanged(() => void refresh());
-    return () => {
-      alive = false;
-      stop();
-    };
-  }, []);
-
+export function ChatList({ load, onOpen }: Props) {
   if (load.status === "loading") return null;
   if (load.status === "failed") {
     return <p className="settings-banner">Couldn't read your chats. {load.message}</p>;
@@ -34,8 +21,8 @@ export function ChatList({ onOpen }: { onOpen: (chat: ChatSummary) => void }) {
       <div className="chats-empty">
         <Squint size={56} />
         <p>
-          No chats yet. Press your shortcut, drag over something and ask about it. Every chat is
-          saved here.
+          No chats yet. Press your shortcut, or New capture, drag over something and ask about it.
+          Every chat is saved here.
         </p>
       </div>
     );

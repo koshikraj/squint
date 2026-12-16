@@ -1,8 +1,12 @@
 /* Saved chats: the list of cards and a read-only chat. */
 
 .chats {
-  max-width: 640px;
+  max-width: 960px;
   padding: var(--s6) var(--s8) 48px;
+}
+
+.chat-view-page {
+  max-width: 760px;
 }
 
 .chats-head {
@@ -138,15 +142,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--s3);
-}
-
-.chat-view-back {
-  align-self: flex-start;
-  padding-left: var(--s2);
-}
-
-.chat-view-back-icon {
-  rotate: 90deg;
 }
 
 .chat-view-head p {

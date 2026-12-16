@@ -4,14 +4,13 @@ import { MessageList } from "../chat/MessageList";
 import type { ChatItem } from "../chat/types";
 import { fromSavedItems, whenLabel, type ChatSummary } from "../chats/saved";
 import { loadChat, onChatsChanged, snapUrl } from "../chats/store";
-import { ChevronIcon } from "../ui/icons";
 import "../chat/chat.css";
 import "./home.css";
 
 const ignore = () => {};
 
 /** A saved chat, read-only for now. */
-export function ChatView({ chat, onBack }: { chat: ChatSummary; onBack: () => void }) {
+export function ChatView({ chat }: { chat: ChatSummary }) {
   const [items, setItems] = useState<ChatItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,10 +34,6 @@ export function ChatView({ chat, onBack }: { chat: ChatSummary; onBack: () => vo
 
   return (
     <article className="chat-view" aria-labelledby="chat-view-title">
-      <button type="button" className="pill-button chat-view-back" data-tone="quiet" onClick={onBack}>
-        <ChevronIcon size={16} className="chat-view-back-icon" />
-        All chats
-      </button>
       <header className="chat-view-head">
         <h1 id="chat-view-title">{chat.title}</h1>
         <p>
