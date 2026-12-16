@@ -72,6 +72,16 @@ type Options = {
 
 type Outgoing = { text: string; snaps: Crop[] };
 
+type Start = {
+  chat: ChatKey | null;
+  agentId?: string;
+  attempt: number;
+  retry: boolean;
+  resumeId: string | null;
+  /** Snaps the new session gets with the next message, unless it picks up the old one. */
+  carry: Crop[];
+};
+
 /**
  * Builds one prompt: the live region while watching, then the snaps, then the
  * message with a note on what is attached and where it is saved.
@@ -143,10 +153,8 @@ export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
   // The chat `items` belong to. Right after the chat changes it still names
   // the old one, until the new session starts and clears them.
   const [itemsChatId, setItemsChatId] = useState<string | null>(null);
-  const started = useRef<{ chatId: string | null; agentId?: string; attempt: number }>({
-    chatId: null,
-    attempt: 0,
-  });
+  // How the current session was started, so a repeat run starts it the same way.
+  const started = useRef<Start>({ chat: null, attempt: 0, retry: false, resumeId: null, carry: [] });
   const session = useRef<AgentSession | null>(null);
   // Snaps this session has been sent, and snaps from an earlier session of the
   // same chat that the next message sends again.
@@ -207,14 +215,25 @@ export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
     if (!current || !chat) return;
     let alive = true;
     const prev = started.current;
-    const sameChat = prev.chatId === chat.id;
-    const retry = sameChat && prev.agentId === current.id && prev.attempt !== attempt;
-    started.current = { chatId: chat.id, agentId: current.id, attempt };
+    // React runs effects twice in development: the second run must start the
+    // same way as the first, not as a switch to another agent.
+    const again = prev.chat === chat && prev.agentId === current.id && prev.attempt === attempt;
+    const sameChat = prev.chat?.id === chat.id;
+    const retry = again ? prev.retry : sameChat && prev.agentId === current.id && prev.attempt !== attempt;
     // The session to pick up: this chat's own after a restart, or a saved chat's.
     const saved = chat.resume?.sessionId ?? null;
-    const resumeId = retry ? (lastSession.current ?? saved) : sameChat ? null : saved;
+    const resumeId = again
+      ? prev.resumeId
+      : retry
+        ? (lastSession.current ?? saved)
+        : sameChat
+          ? null
+          : saved;
+    // A new session hasn't seen this chat's snaps yet.
+    const carry = again ? prev.carry : sameChat ? [...resend.current, ...seen.current] : [];
+    started.current = { chat, agentId: current.id, attempt, retry, resumeId, carry };
     if (retry) {
-      notice(`Starting ${current.name} again…`, "info");
+      if (!again) notice(`Starting ${current.name} again…`, "info");
     } else {
       const first: ChatItem[] = chat.message
         ? [{ kind: "user", id: nextId("u"), text: chat.message }]
@@ -224,8 +243,6 @@ export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
       queue.current = chat.message ? [{ text: chat.message, snaps: [] }] : [];
       lastSession.current = null;
     }
-    // A new session hasn't seen this chat's snaps yet.
-    const carry = sameChat ? [...resend.current, ...seen.current] : [];
     resend.current = [];
     seen.current = [];
     imagesShown.current = false;
@@ -270,7 +287,9 @@ export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
             ? `Picked up again at ${timeNow()}. ${current.name} remembers this chat.`
             : `${current.name} couldn't pick this chat up, so it starts afresh and doesn't remember what was said above.`;
           const item: ChatItem = { kind: "notice", id: nextId("n"), text: said, tone: "info" };
-          setItems((prev) => beforeQueued(prev, item, queue.current.length));
+          // Read now: the queue empties before React runs the update.
+          const waiting = queue.current.length;
+          setItems((prev) => beforeQueued(prev, item, waiting));
         }
         for (const note of s.notes) notice(note, "info");
         while (queue.current.length > 0 && session.current === s) {
