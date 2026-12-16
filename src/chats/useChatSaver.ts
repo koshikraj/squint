@@ -14,6 +14,8 @@ type Options = {
   chat: ChatKey | null;
   agent: AgentConfig | null;
   items: ChatItem[];
+  /** The chat `items` belong to; they are only saved to that chat. */
+  itemsChatId: string | null;
   sessionId: string | null;
 };
 
@@ -22,7 +24,7 @@ type Options = {
  * after a short pause, at least every few seconds while the agent answers,
  * and straight away when the chat closes.
  */
-export function useChatSaver({ chat, agent, items, sessionId }: Options) {
+export function useChatSaver({ chat, agent, items, itemsChatId, sessionId }: Options) {
   const createdAt = useRef(new Map<string, number>());
   const pending = useRef<SavedChat | null>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -46,7 +48,8 @@ export function useChatSaver({ chat, agent, items, sessionId }: Options) {
   const agentName = agent?.name;
 
   useEffect(() => {
-    if (!chat || !agentId || !agentName || !items.some((it) => it.kind === "user")) return;
+    if (!chat || chat.id !== itemsChatId || !agentId || !agentName) return;
+    if (!items.some((it) => it.kind === "user")) return;
     const now = Date.now();
     if (!createdAt.current.has(chat.id)) createdAt.current.set(chat.id, now);
     const saved = toSavedItems(items);
@@ -67,7 +70,7 @@ export function useChatSaver({ chat, agent, items, sessionId }: Options) {
     window.clearTimeout(timer.current);
     const wait = Math.max(0, Math.min(PAUSE_MS, since.current + MAX_WAIT_MS - now));
     timer.current = window.setTimeout(flush, wait);
-  }, [chat, agentId, agentName, items, sessionId, flush]);
+  }, [chat, itemsChatId, agentId, agentName, items, sessionId, flush]);
 
   // Saves straight away when the chat closes or another one starts.
   useEffect(() => () => flush(), [chat, flush]);

@@ -94,7 +94,13 @@ export function Overlay() {
     liveFrame: watch === "on" && crop ? () => lookLive(crop) : null,
   });
   const notice = chat.notice;
-  useChatSaver({ chat: chatKey, agent, items: chat.items, sessionId: chat.sessionId });
+  useChatSaver({
+    chat: chatKey,
+    agent,
+    items: chat.items,
+    itemsChatId: chat.itemsChatId,
+    sessionId: chat.sessionId,
+  });
   // Snaps already sent in this chat, carried into a new chat when the agent changes.
   const sentSnaps = useRef<Crop[]>([]);
 

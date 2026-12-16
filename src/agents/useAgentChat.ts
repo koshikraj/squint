@@ -131,6 +131,9 @@ export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
   // Bumped to restart the agent after it failed to start or stopped.
   const [attempt, setAttempt] = useState(0);
   const [sessionId, setSessionId] = useState<string | null>(null);
+  // The chat `items` belong to. Right after the chat changes it still names
+  // the old one, until the new session starts and clears them.
+  const [itemsChatId, setItemsChatId] = useState<string | null>(null);
   const started = useRef<{ chatId: string | null; agentId?: string; attempt: number }>({
     chatId: null,
     attempt: 0,
@@ -202,6 +205,7 @@ export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
       notice(`Starting ${current.name} again…`, "info");
     } else {
       setItems([]);
+      setItemsChatId(chat.id);
       queue.current = [];
     }
     // A new session hasn't seen this chat's snaps yet.
@@ -303,7 +307,7 @@ export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
     );
   }, []);
 
-  return { items, status, sessionId, send, stop, answer, notice };
+  return { items, itemsChatId, status, sessionId, send, stop, answer, notice };
 }
 
 function message(err: unknown): string {
