@@ -1,0 +1,171 @@
+/* Saved chats: the list of cards and a read-only chat. */
+
+.chats {
+  max-width: 640px;
+  padding: var(--s6) var(--s8) 48px;
+}
+
+.chats-head {
+  margin-bottom: var(--s6);
+}
+
+.chats-head h1,
+.chat-view-head h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 600;
+}
+
+.chats-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s8) var(--s6);
+  border-radius: var(--r-bubble);
+  background: var(--mist);
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.chats-empty p {
+  max-width: 360px;
+  margin: 0;
+}
+
+.chat-group {
+  margin-bottom: var(--s6);
+}
+
+.chat-group h2 {
+  margin: 0 0 var(--s2);
+  color: var(--ink-soft);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  font-weight: 600;
+}
+
+.chat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--s2) var(--s2) var(--s3);
+  border: 0;
+  border-radius: 20px;
+  background: var(--mist);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    scale 160ms var(--spring);
+}
+
+.chat-card:hover {
+  background: color-mix(in srgb, var(--mist), var(--ink) 5%);
+}
+
+.chat-card:active {
+  scale: 0.98;
+}
+
+.chat-card:focus-visible {
+  outline: 2px solid var(--pop);
+  outline-offset: 2px;
+}
+
+.chat-card-shot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 104px;
+  margin-bottom: 6px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.chat-card-shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.chat-card-title {
+  padding: 0 var(--s2);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-card-meta,
+.chat-view-head p {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+}
+
+.chat-card-meta {
+  padding: 0 var(--s2);
+  white-space: nowrap;
+}
+
+.chat-card-meta span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* One saved chat */
+
+.chat-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.chat-view-back {
+  align-self: flex-start;
+  padding-left: var(--s2);
+}
+
+.chat-view-back-icon {
+  rotate: 90deg;
+}
+
+.chat-view-head p {
+  margin: var(--s1) 0 0;
+}
+
+.chat-view .settings-note {
+  margin: 0;
+}
+
+/* The page scrolls, not the list. */
+.chat-view .messages {
+  flex: none;
+  overflow: visible;
+  padding: var(--s2) 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-card {
+    transition: none;
+  }
+}
