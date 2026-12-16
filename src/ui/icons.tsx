@@ -125,3 +125,27 @@ export const RefreshIcon = (p: IconProps) => (
     <path d="M20.5 3.5v5h-5" />
   </Icon>
 );
+
+/** Opens the chat in Squint's window. */
+export const ExpandIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M14 4.5h5.5V10M10 19.5H4.5V14M19.5 4.5 13.5 10.5M4.5 19.5l6-6" />
+  </Icon>
+);
+
+/** Shows or hides the sidebar. */
+export const PanelIcon = (p: IconProps) => (
+  <Icon {...p} strokeWidth={1.9}>
+    <rect x="3.5" y="5" width="17" height="14" rx="3" />
+    <path d="M9.5 5v14" />
+  </Icon>
+);
+
+export const ChatsIcon = (p: IconProps) => (
+  <Icon {...p} strokeWidth={1.9}>
+    <rect x="4" y="4" width="7" height="7" rx="2" />
+    <rect x="13" y="4" width="7" height="7" rx="2" />
+    <rect x="4" y="13" width="7" height="7" rx="2" />
+    <rect x="13" y="13" width="7" height="7" rx="2" />
+  </Icon>
+);
