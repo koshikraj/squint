@@ -1,0 +1,298 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChatBubble } from "../chat/ChatBubble";
+import { chatTitle } from "../chats/saved";
+import { useChatList } from "../chats/useChatList";
+import { useLiveChat } from "../chats/useLiveChat";
+import { cropCapture, cropDataUrl, startCapture, watchCaptures, type PixelRect } from "../lib/capture";
+import { isTauri } from "../lib/platform";
+import { capturePermission, shortcutState, watchCaptureErrors } from "../lib/system";
+import { hideWindow, onAppOpen, onWindowClosed, revealCapture, showApp } from "../lib/window";
+import { CaptureView, type BubbleProps, type Shot } from "../overlay/CaptureView";
+import type { Rect } from "../overlay/geometry";
+import type { CaptureError } from "../settings/Settings";
+import { useSettings, useTheme } from "../settings/settings";
+import { AppShell } from "./AppShell";
+import type { Screen } from "./screens";
+
+/** What the window shows: the fullscreen capture, the app, or nothing. */
+type Mode = "capture" | "app" | "hidden";
+
+/** A snap being added to the open chat: where it came from, to go back on Esc. */
+type Adding = { before: Shot | null; from: "capture" | "app" };
+
+/**
+ * Squint's one window. A capture shows the frozen screen with the chat
+ * floating beside the selection; the app shows the sidebar with chats and
+ * settings. The open chat lives here, so it keeps its agent in both.
+ */
+export function Main() {
+  const [settings] = useSettings();
+  useTheme(settings.theme);
+  const live = useLiveChat(settings.agents, settings.defaultAgentId);
+  const chats = useChatList();
+  const [mode, setMode] = useState<Mode>("app");
+  const [screen, setScreen] = useState<Screen>(initialScreen);
+  const [shot, setShot] = useState<Shot | null>(null);
+  const [adding, setAdding] = useState<Adding | null>(null);
+  const [selectError, setSelectError] = useState<string | null>(null);
+  const [captureError, setCaptureError] = useState<CaptureError | null>(null);
+  // The app screen a capture goes back to when it closes. Null hides the window.
+  const returnTo = useRef<Screen | null>(null);
+  // Set by New capture (a new chat) and the chat's camera (a snap for the open
+  // chat). The shortcut sets neither: it adds to a chat that's on screen.
+  const intent = useRef<"new" | "add" | null>(null);
+  // Bumped whenever a selection or capture goes away, so a crop that finishes
+  // late can't replace a newer one.
+  const selectionGen = useRef(0);
+  const latest = useRef({ mode, screen, shot, adding, live });
+  latest.current = { mode, screen, shot, adding, live };
+
+  useEffect(() => {
+    document.documentElement.dataset.mode = mode === "capture" ? "capture" : "app";
+  }, [mode]);
+
+  /** Shows the app on `next`, leaving the capture behind. */
+  const toApp = useCallback((next: Screen) => {
+    returnTo.current = null;
+    setAdding(null);
+    setScreen(next);
+    setMode("app");
+    void showApp();
+  }, []);
+
+  useEffect(
+    () =>
+      watchCaptures((capture) => {
+        const now = latest.current;
+        const want = intent.current;
+        intent.current = null;
+        const chatOnScreen =
+          now.mode === "capture" || (now.mode === "app" && now.screen.name === "live");
+        selectionGen.current++;
+        setSelectError(null);
+        const fresh: Shot = { capture, selection: null, pixelRect: null, crop: null, snapId: null };
+        if (now.live.chatKey && (want === "add" || (want === null && chatOnScreen))) {
+          // Another snap for the open chat; Esc goes back to it.
+          now.live.pauseWatching();
+          if (!now.adding) {
+            setAdding({ before: now.shot, from: now.mode === "capture" ? "capture" : "app" });
+          }
+        } else {
+          // A new chat. The open one closes and stays saved.
+          if (now.mode === "app") {
+            returnTo.current = now.screen.name === "live" ? { name: "home" } : now.screen;
+          } else if (now.mode === "hidden") {
+            returnTo.current = null;
+          }
+          now.live.end();
+          setAdding(null);
+        }
+        setShot(fresh);
+        setMode("capture");
+      }),
+    [],
+  );
+
+  // A capture failed: Squint opens Settings, where it can be fixed.
+  useEffect(
+    () =>
+      watchCaptureErrors((message) => {
+        intent.current = null;
+        setCaptureError({ message, at: Date.now() });
+        setScreen({ name: "settings", tab: "capture" });
+        setMode("app");
+      }),
+    [],
+  );
+
+  // Opened from the app grid or the tray.
+  useEffect(
+    () =>
+      onAppOpen((requested) => {
+        const now = latest.current;
+        let next: Screen;
+        if (requested === "settings") {
+          next = now.screen.name === "settings" ? now.screen : { name: "settings" };
+        } else if (now.live.chatKey) {
+          next = { name: "live" };
+        } else {
+          next = now.screen.name === "live" ? { name: "home" } : now.screen;
+        }
+        selectionGen.current++;
+        if (now.adding) setShot(now.adding.before);
+        else if (!now.live.chatKey) setShot(null);
+        setAdding(null);
+        returnTo.current = null;
+        setScreen(next);
+        setMode("app");
+      }),
+    [],
+  );
+
+  // Closing the window closes the open chat too.
+  useEffect(
+    () =>
+      onWindowClosed(() => {
+        selectionGen.current++;
+        returnTo.current = null;
+        latest.current.live.end();
+        setShot(null);
+        setAdding(null);
+        setScreen((s) => (s.name === "live" ? { name: "home" } : s));
+        setMode("hidden");
+      }),
+    [],
+  );
+
+  // The first time, open on whatever still needs setting up.
+  useEffect(() => {
+    if (!isTauri) return;
+    void Promise.all([capturePermission(), shortcutState()])
+      .then(([permission, shortcut]) => {
+        const tab =
+          permission.state !== "granted"
+            ? "capture"
+            : shortcut.supported && !shortcut.binding
+              ? "shortcut"
+              : null;
+        if (tab) setScreen((s) => (s.name === "home" ? { name: "settings", tab } : s));
+      })
+      .catch(() => {});
+  }, []);
+
+  const startSelecting = () => {
+    selectionGen.current++;
+    setSelectError(null);
+    setShot((s) => s && { ...s, selection: null, pixelRect: null, crop: null });
+  };
+
+  const select = async (rect: Rect, pixels: PixelRect) => {
+    const now = latest.current;
+    if (!now.shot) return;
+    const gen = selectionGen.current;
+    setShot((s) => s && { ...s, selection: rect, pixelRect: pixels, crop: null });
+    try {
+      const crop = await cropCapture(now.shot.capture, pixels);
+      if (gen !== selectionGen.current) return;
+      // The first snap starts a chat in a folder of its own; later ones join it.
+      await now.live.begin();
+      if (gen !== selectionGen.current) return;
+      const snapId = now.live.addSnap(crop, latest.current.shot?.snapId ?? null);
+      setShot((s) => s && { ...s, crop, snapId });
+      const from = latest.current.adding?.from;
+      setAdding(null);
+      // A snap taken from the app goes back there.
+      if (from === "app") toApp({ name: "live" });
+    } catch (err) {
+      if (gen === selectionGen.current) setSelectError(`Couldn't save the selection. ${String(err)}`);
+    }
+  };
+
+  /** Leaves adding a snap and goes back to the chat as it was. */
+  const goBack = useCallback(() => {
+    const now = latest.current.adding;
+    if (!now) return;
+    selectionGen.current++;
+    setShot(now.before);
+    setAdding(null);
+    if (now.from === "app") toApp({ name: "live" });
+  }, [toApp]);
+
+  /** Closes the capture and its chat, and goes back to where it started. */
+  const closeCapture = useCallback(() => {
+    selectionGen.current++;
+    const back = returnTo.current;
+    latest.current.live.end();
+    setShot(null);
+    setAdding(null);
+    setSelectError(null);
+    if (back) return toApp(back);
+    returnTo.current = null;
+    setMode("hidden");
+    void hideWindow();
+  }, [toApp]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // In the app the chat stays open while you work elsewhere.
+      if (e.key !== "Escape" || latest.current.mode !== "capture") return;
+      if (latest.current.adding) goBack();
+      else closeCapture();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [goBack, closeCapture]);
+
+  const startWatching = async () => {
+    const s = latest.current.shot;
+    if (!s?.pixelRect || !s.crop) return;
+    const started = await live.startWatching(s.capture, s.pixelRect, s.crop, s.snapId);
+    // Watching, the chat moves into the window so the screen can be used.
+    if (started && latest.current.mode === "capture") toApp({ name: "live" });
+  };
+
+  const newCapture = () => {
+    intent.current = "new";
+    void startCapture();
+  };
+
+  const bubble: BubbleProps = {
+    agents: settings.agents,
+    agentId: live.agent.id,
+    items: live.items,
+    status: live.status,
+    watch: live.watch,
+    onWatch: () => void startWatching(),
+    onStopWatching: () => void live.stopWatching(),
+    onSwitchAgent: live.switchAgent,
+    onOpenSettings: () => toApp({ name: "settings" }),
+    onSend: live.send,
+    onStop: live.stop,
+    onAnswer: live.answer,
+    onClose: closeCapture,
+    snaps: live.snaps.map((s) => ({ id: s.id, src: cropDataUrl(s.crop) })),
+    onSnap: () => {
+      intent.current = "add";
+      void startCapture();
+    },
+    onRemoveSnap: live.removeSnap,
+  };
+
+  if (mode === "capture" && shot) {
+    return (
+      <CaptureView
+        shot={shot}
+        adding={adding !== null}
+        error={selectError}
+        onSelectStart={startSelecting}
+        onSelect={(rect, pixels) => void select(rect, pixels)}
+        onLoaded={() => void revealCapture()}
+        bubble={{ ...bubble, onOpenInWindow: () => toApp({ name: "live" }) }}
+      />
+    );
+  }
+
+  const title = chatTitle(live.items);
+  return (
+    <AppShell
+      screen={screen}
+      onScreen={setScreen}
+      chats={chats}
+      open={
+        live.chatKey && {
+          id: live.chatKey.id,
+          title: title === "Untitled chat" ? "New chat" : title,
+          agent: live.agent,
+        }
+      }
+      openChat={<ChatBubble layout="window" {...bubble} />}
+      onNewCapture={newCapture}
+      captureError={captureError}
+    />
+  );
+}
+
+/** In a browser preview, `#settings` opens on Settings. */
+function initialScreen(): Screen {
+  return !isTauri && window.location.hash === "#settings" ? { name: "settings" } : { name: "home" };
+}

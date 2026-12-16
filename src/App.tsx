@@ -1,30 +1,18 @@
-import { closeOverlay } from "./lib/capture";
-import { currentView } from "./lib/platform";
-import { Overlay } from "./overlay/Overlay";
-import { SettingsWindow } from "./settings/SettingsWindow";
+import { Main } from "./app/Main";
+import { hideWindow } from "./lib/window";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 
-const view = currentView();
-document.documentElement.dataset.view = view;
-
-if (view === "overlay") {
-  // Esc must close the fullscreen overlay even if the page itself has broken,
-  // so this listener lives outside React.
-  window.addEventListener("keydown", (e) => {
-    const { layout, adding } = document.documentElement.dataset;
-    // As a window the chat stays open; while adding a snap, Esc goes back to it.
-    if (e.key === "Escape" && layout !== "window" && adding === undefined) void closeOverlay();
-  });
-}
+// Esc must close the fullscreen capture even if the page itself has broken,
+// so this listener lives outside React. A working page handles Esc itself.
+window.addEventListener("keydown", (e) => {
+  const { mode, crashed } = document.documentElement.dataset;
+  if (e.key === "Escape" && mode === "capture" && crashed !== undefined) void hideWindow();
+});
 
 export default function App() {
-  return view === "settings" ? (
-    <ErrorBoundary>
-      <SettingsWindow />
-    </ErrorBoundary>
-  ) : (
-    <ErrorBoundary onClose={() => void closeOverlay()}>
-      <Overlay />
+  return (
+    <ErrorBoundary onClose={() => void hideWindow()}>
+      <Main />
     </ErrorBoundary>
   );
 }

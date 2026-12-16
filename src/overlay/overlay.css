@@ -1,11 +1,7 @@
-:root[data-view="overlay"] body {
+:root[data-mode="capture"] body {
   background: #241f45;
   overflow: hidden;
   user-select: none;
-}
-
-:root[data-view="overlay"][data-layout="window"] body {
-  background: var(--paper);
 }
 
 .overlay {
