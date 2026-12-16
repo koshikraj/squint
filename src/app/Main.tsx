@@ -12,10 +12,8 @@ import type { Rect } from "../overlay/geometry";
 import type { CaptureError } from "../settings/Settings";
 import { useSettings, useTheme } from "../settings/settings";
 import { AppShell } from "./AppShell";
+import { captureKind, openingScreen, returnScreen, type Intent, type Mode } from "./flow";
 import type { Screen } from "./screens";
-
-/** What the window shows: the fullscreen capture, the app, or nothing. */
-type Mode = "capture" | "app" | "hidden";
 
 /** A snap being added to the open chat: where it came from, to go back on Esc. */
 type Adding = { before: Shot | null; from: "capture" | "app" };
@@ -40,7 +38,7 @@ export function Main() {
   const returnTo = useRef<Screen | null>(null);
   // Set by New capture (a new chat) and the chat's camera (a snap for the open
   // chat). The shortcut sets neither: it adds to a chat that's on screen.
-  const intent = useRef<"new" | "add" | null>(null);
+  const intent = useRef<Intent>(null);
   // Bumped whenever a selection or capture goes away, so a crop that finishes
   // late can't replace a newer one.
   const selectionGen = useRef(0);
@@ -64,14 +62,12 @@ export function Main() {
     () =>
       watchCaptures((capture) => {
         const now = latest.current;
-        const want = intent.current;
+        const kind = captureKind(intent.current, now.mode, now.screen, now.live.chatKey !== null);
         intent.current = null;
-        const chatOnScreen =
-          now.mode === "capture" || (now.mode === "app" && now.screen.name === "live");
         selectionGen.current++;
         setSelectError(null);
         const fresh: Shot = { capture, selection: null, pixelRect: null, crop: null, snapId: null };
-        if (now.live.chatKey && (want === "add" || (want === null && chatOnScreen))) {
+        if (kind === "add") {
           // Another snap for the open chat; Esc goes back to it.
           now.live.pauseWatching();
           if (!now.adding) {
@@ -79,11 +75,8 @@ export function Main() {
           }
         } else {
           // A new chat. The open one closes and stays saved.
-          if (now.mode === "app") {
-            returnTo.current = now.screen.name === "live" ? { name: "home" } : now.screen;
-          } else if (now.mode === "hidden") {
-            returnTo.current = null;
-          }
+          const back = returnScreen(now.mode, now.screen);
+          if (back !== undefined) returnTo.current = back;
           now.live.end();
           setAdding(null);
         }
@@ -110,14 +103,7 @@ export function Main() {
     () =>
       onAppOpen((requested) => {
         const now = latest.current;
-        let next: Screen;
-        if (requested === "settings") {
-          next = now.screen.name === "settings" ? now.screen : { name: "settings" };
-        } else if (now.live.chatKey) {
-          next = { name: "live" };
-        } else {
-          next = now.screen.name === "live" ? { name: "home" } : now.screen;
-        }
+        const next = openingScreen(requested, now.screen, now.live.chatKey !== null);
         selectionGen.current++;
         if (now.adding) setShot(now.adding.before);
         else if (!now.live.chatKey) setShot(null);
