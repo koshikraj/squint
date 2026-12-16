@@ -107,3 +107,14 @@ export function whenLabel(at: number, now = new Date()): string {
   if (day > today - 7 * DAY) return date.toLocaleDateString(undefined, { weekday: "long" });
   return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
+
+/** When a chat started, for its header: "Started today at 2:14 PM", "Started yesterday at …", or the date. */
+export function startedLabel(at: number, now = new Date()): string {
+  const day = startOfDay(new Date(at));
+  const today = startOfDay(now);
+  const date = new Date(at);
+  const time = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (day === today) return `Started today at ${time}`;
+  if (day === today - DAY) return `Started yesterday at ${time}`;
+  return `Started ${date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`;
+}
