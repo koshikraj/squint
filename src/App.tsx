@@ -1,7 +1,7 @@
 import { closeOverlay } from "./lib/capture";
 import { currentView } from "./lib/platform";
 import { Overlay } from "./overlay/Overlay";
-import { Settings } from "./settings/Settings";
+import { SettingsWindow } from "./settings/SettingsWindow";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 
 const view = currentView();
@@ -20,7 +20,7 @@ if (view === "overlay") {
 export default function App() {
   return view === "settings" ? (
     <ErrorBoundary>
-      <Settings />
+      <SettingsWindow />
     </ErrorBoundary>
   ) : (
     <ErrorBoundary onClose={() => void closeOverlay()}>

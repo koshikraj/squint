@@ -7,6 +7,12 @@
   padding: var(--s8) var(--s8) 48px;
 }
 
+/* Switches the window between saved chats and settings. */
+.window-nav {
+  max-width: 640px;
+  padding: var(--s6) var(--s8) 0;
+}
+
 .settings-head {
   display: flex;
   align-items: center;
