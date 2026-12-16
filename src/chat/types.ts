@@ -19,6 +19,8 @@ export type ChatItem =
       text: string;
       /** Thumbnails of the snaps sent with this message. */
       images?: string[];
+      /** Where those snaps are saved, so the chat can keep them. */
+      snapPaths?: string[];
     }
   | { kind: "agent"; id: string; text: string }
   | {
