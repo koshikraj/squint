@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChatBubble } from "../chat/ChatBubble";
-import { chatTitle } from "../chats/saved";
+import { chatTitle, startedLabel } from "../chats/saved";
 import { useChatList } from "../chats/useChatList";
 import { useLiveChat } from "../chats/useLiveChat";
 import { cropCapture, cropDataUrl, startCapture, watchCaptures, type PixelRect } from "../lib/capture";
@@ -271,7 +271,14 @@ export function Main() {
           agent: live.agent,
         }
       }
-      openChat={<ChatBubble layout="window" {...bubble} />}
+      openChat={
+        <ChatBubble
+          layout="window"
+          title={title === "Untitled chat" ? "New chat" : title}
+          subtitle={live.startedAt ? startedLabel(live.startedAt) : undefined}
+          {...bubble}
+        />
+      }
       onNewCapture={newCapture}
       captureError={captureError}
     />

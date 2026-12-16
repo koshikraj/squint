@@ -16,6 +16,9 @@ export type WatchState = "off" | "starting" | "on";
 type Props = {
   /** `floating` sits beside the selection; `window` fills the chat screen of Squint's window. */
   layout: "floating" | "window";
+  /** In the window, the header names the chat and says when it started. */
+  title?: string;
+  subtitle?: string;
   style?: CSSProperties;
   origin?: string;
   watch: WatchState;
@@ -47,6 +50,15 @@ export function ChatBubble(props: Props) {
   const { agents, agentId, items, status } = props;
   const agentName = agents.find((a) => a.id === agentId)?.name ?? "Agent";
   const mood = useMood(status);
+  const switcher = (
+    <AgentSwitcher
+      agents={agents}
+      agentId={agentId}
+      mood={mood}
+      onSwitch={props.onSwitchAgent}
+      onOpenSettings={props.onOpenSettings}
+    />
+  );
 
   return (
     <section
@@ -57,13 +69,11 @@ export function ChatBubble(props: Props) {
       aria-label={`Chat with ${agentName}`}
     >
       <header className="bubble-header">
-        <AgentSwitcher
-          agents={agents}
-          agentId={agentId}
-          mood={mood}
-          onSwitch={props.onSwitchAgent}
-          onOpenSettings={props.onOpenSettings}
-        />
+        {props.layout === "window" ? (
+          <ChatTitle title={props.title ?? "New chat"} subtitle={props.subtitle} />
+        ) : (
+          switcher
+        )}
         <div className="bubble-header-actions">
           {props.onSnap && (
             <button
@@ -103,6 +113,7 @@ export function ChatBubble(props: Props) {
               <CloseIcon />
             </button>
           )}
+          {props.layout === "window" && switcher}
         </div>
       </header>
 
@@ -149,6 +160,16 @@ export function ChatBubble(props: Props) {
         onStop={props.onStop}
       />
     </section>
+  );
+}
+
+/** The chat's name and when it started, at the top of the chat screen. */
+export function ChatTitle({ title, subtitle, id }: { title: string; subtitle?: string; id?: string }) {
+  return (
+    <div className="bubble-title">
+      <h1 id={id}>{title}</h1>
+      {subtitle && <p>{subtitle}</p>}
+    </div>
   );
 }
 

@@ -25,6 +25,8 @@ const newSnap = (crop: Crop): Snap => ({ id: `snap${++snapCount}`, crop });
 export function useLiveChat(agents: AgentConfig[], defaultAgentId: string) {
   const [agentId, setAgentId] = useState<string | null>(null);
   const [chatKey, setChatKey] = useState<ChatKey | null>(null);
+  // When the open chat started, for its header.
+  const [startedAt, setStartedAt] = useState<number | null>(null);
   const [snaps, setSnaps] = useState<Snap[]>([]);
   const [watch, setWatch] = useState<WatchState>("off");
   const watchRef = useRef(watch);
@@ -65,6 +67,7 @@ export function useLiveChat(agents: AgentConfig[], defaultAgentId: string) {
   const end = useCallback(() => {
     keyRef.current = null;
     setChatKey(null);
+    setStartedAt(null);
     setAgentId(null);
     setSnaps([]);
     sentSnaps.current = [];
@@ -77,9 +80,11 @@ export function useLiveChat(agents: AgentConfig[], defaultAgentId: string) {
   const begin = useCallback(async (): Promise<ChatKey> => {
     if (keyRef.current) return keyRef.current;
     const created = await createChat();
-    const key = keyRef.current ?? { id: created.id, cwd: created.dir };
+    if (keyRef.current) return keyRef.current;
+    const key = { id: created.id, cwd: created.dir };
     keyRef.current = key;
     setChatKey(key);
+    setStartedAt(Date.now());
     return key;
   }, []);
 
@@ -121,6 +126,7 @@ export function useLiveChat(agents: AgentConfig[], defaultAgentId: string) {
         sentSnaps.current = [];
         keyRef.current = { id: next.id, cwd: next.dir };
         setChatKey(keyRef.current);
+        setStartedAt(Date.now());
         setSnaps((prev) => [...carried, ...prev]);
         setAgentId(id);
       })
@@ -166,6 +172,7 @@ export function useLiveChat(agents: AgentConfig[], defaultAgentId: string) {
   return {
     agent,
     chatKey,
+    startedAt,
     items: chat.items,
     status: chat.status,
     stop: chat.stop,

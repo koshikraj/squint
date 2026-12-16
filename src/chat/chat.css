@@ -44,6 +44,63 @@
   animation: none;
 }
 
+/* The chat screen's header: the chat's name on the left, its controls on the right. */
+.bubble[data-layout="window"] .bubble-header {
+  flex: none;
+  min-height: 64px;
+  gap: var(--s3);
+  padding: var(--s2) var(--s5);
+  border-bottom: var(--edge);
+}
+
+.bubble-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.bubble-title h1 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bubble-title p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* On the right of the header, the agent menu opens leftward. */
+.bubble[data-layout="window"] .switcher-list {
+  left: auto;
+  right: 0;
+}
+
+.bubble[data-layout="window"] .messages {
+  padding-top: var(--s4);
+}
+
+/* Where a saved chat would have its message box. */
+.bubble-readonly {
+  flex: none;
+  margin: 0 var(--s3) var(--s3);
+  padding: var(--s3) var(--s4);
+  border-radius: 24px;
+  background: var(--mist);
+  color: var(--ink-soft);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  text-align: center;
+}
+
 .bubble-header-actions {
   flex: none;
   display: flex;
