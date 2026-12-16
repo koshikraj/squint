@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 import { AgentLogo } from "../agents/AgentLogo";
+import { ChatTitle } from "../chat/ChatBubble";
 import { MessageList } from "../chat/MessageList";
 import type { ChatItem } from "../chat/types";
-import { fromSavedItems, whenLabel, type ChatSummary } from "../chats/saved";
+import { fromSavedItems, startedLabel, type ChatSummary } from "../chats/saved";
 import { loadChat, onChatsChanged, snapUrl } from "../chats/store";
 import "../chat/chat.css";
 import "./home.css";
 
 const ignore = () => {};
 
-/** A saved chat, read-only for now. */
+/** A saved chat, laid out like the open chat. Read-only for now. */
 export function ChatView({ chat }: { chat: ChatSummary }) {
   const [items, setItems] = useState<ChatItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,19 +34,21 @@ export function ChatView({ chat }: { chat: ChatSummary }) {
   }, [chat.id, chat.dir]);
 
   return (
-    <article className="chat-view" aria-labelledby="chat-view-title">
-      <header className="chat-view-head">
-        <h1 id="chat-view-title">{chat.title}</h1>
-        <p>
-          <AgentLogo agent={{ id: chat.agentId, name: chat.agentName }} size={18} />
-          {chat.agentName} · {whenLabel(chat.updatedAt)}
-        </p>
+    <section className="bubble" data-layout="window" aria-labelledby="chat-view-title">
+      <header className="bubble-header">
+        <ChatTitle id="chat-view-title" title={chat.title} subtitle={startedLabel(chat.createdAt)} />
+        <div className="bubble-header-actions">
+          <span className="chat-view-agent">
+            <AgentLogo agent={{ id: chat.agentId, name: chat.agentName }} size={18} />
+            {chat.agentName}
+          </span>
+        </div>
       </header>
-      <p className="settings-note">Saved chats are read-only for now.</p>
-      {error && <p className="settings-banner">Couldn't open this chat. {error}</p>}
+      {error && <p className="settings-banner chat-view-error">Couldn't open this chat. {error}</p>}
       {items && (
         <MessageList items={items} status="ready" agentName={chat.agentName} onAnswer={ignore} />
       )}
-    </article>
+      <p className="bubble-readonly">Saved chats are read-only for now.</p>
+    </section>
   );
 }

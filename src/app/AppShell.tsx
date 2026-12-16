@@ -111,13 +111,7 @@ function Content({
   captureError: CaptureError | null;
 }) {
   if (screen.name === "live" && openChat) return openChat;
-  if (screen.name === "saved") {
-    return (
-      <main className="chats chat-view-page">
-        <ChatView key={screen.chat.id} chat={screen.chat} />
-      </main>
-    );
-  }
+  if (screen.name === "saved") return <ChatView key={screen.chat.id} chat={screen.chat} />;
   if (screen.name === "settings") {
     return (
       <Settings
