@@ -68,6 +68,24 @@ export function snapUrl(dir: string, name: string): string {
   return readPreview<Record<string, string>>(PREVIEW_SNAPS, {})[path] ?? "";
 }
 
+/** A snap saved in a chat's folder, read back so it can go to another agent. */
+export async function loadSnap(dir: string, name: string): Promise<Crop> {
+  const blob = await (await fetch(snapUrl(dir, name))).blob();
+  const [base64, size] = await Promise.all([
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    }),
+    createImageBitmap(blob).then(
+      (b) => ({ width: b.width, height: b.height }),
+      () => ({ width: 0, height: 0 }),
+    ),
+  ]);
+  return { path: `${dir}/${name}`, base64, ...size };
+}
+
 /** Calls `handler` whenever a chat is saved, in any window. */
 export function onChatsChanged(handler: () => void): () => void {
   if (isTauri) {
