@@ -62,7 +62,7 @@ describe("saving items", () => {
   });
 
   it("shows saved snaps as images and unanswered requests as notes", () => {
-    const shown = fromSavedItems(toSavedItems(items), (name) => `asset://chat/${name}`);
+    const shown = fromSavedItems(toSavedItems(items), "/data/chats/42", (_, name) => `asset://chat/${name}`);
     expect(shown[0]).toMatchObject({ kind: "user", id: "u1", images: ["asset://chat/snap-1.png"] });
     expect(shown[3]).toEqual({
       kind: "notice",
@@ -70,12 +70,25 @@ describe("saving items", () => {
       text: "Run npm test: not answered.",
       tone: "info",
     });
-    expect(shown[4]).toEqual({ kind: "user", id: "u2", text: "Thanks", images: undefined });
+    expect(shown[4]).toEqual({
+      kind: "user",
+      id: "u2",
+      text: "Thanks",
+      images: undefined,
+      snapPaths: undefined,
+    });
+  });
+
+  it("keeps a picked-up chat's snaps when it's saved again", () => {
+    const saved = toSavedItems(items);
+    const again = toSavedItems(fromSavedItems(saved, "/data/chats/42", (_, name) => name));
+    expect(snapNames(again)).toEqual(["snap-1.png"]);
+    expect(again.filter((it) => it.kind === "user")).toEqual(saved.filter((it) => it.kind === "user"));
   });
 
   it("keeps answered permission requests", () => {
     const answered: ChatItem = { ...items[3], answer: "once" } as ChatItem;
-    expect(fromSavedItems(toSavedItems([answered]), (n) => n)[0]).toEqual(answered);
+    expect(fromSavedItems(toSavedItems([answered]), "/data", (_, n) => n)[0]).toEqual(answered);
   });
 });
 
