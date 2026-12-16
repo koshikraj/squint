@@ -189,8 +189,8 @@ async fn grab_screen(_app: &AppHandle, _dest: &Path) -> Result<(), String> {
     Err("Screen capture is only available on Linux so far.".into())
 }
 
-/// The capture the overlay page should show when it (re)loads: one still
-/// waiting to be revealed, or the one on screen. A closed overlay stays closed.
+/// The capture the page should show when it (re)loads: one still
+/// waiting to be revealed, or the one on screen. A closed capture stays closed.
 /// Base64 PNG for an agent, shrunk so its longest edge is at most
 /// `MAX_AGENT_EDGE`.
 pub fn agent_png(img: image::DynamicImage) -> Result<String, String> {
@@ -213,7 +213,7 @@ pub fn current_capture(app: AppHandle, state: State<'_, CaptureState>) -> Option
         .lock()
         .ok()
         .is_some_and(|p| p.as_deref() == Some(capture.id.as_str()));
-    (waiting || crate::windows::overlay_visible(&app)).then_some(capture)
+    (waiting || crate::windows::showing_capture(&app)).then_some(capture)
 }
 
 /// Saves the selected region (in image pixels) next to the screenshot and
