@@ -136,9 +136,7 @@ function Content({
   }
   return (
     <main className="chats">
-      <header className="chats-head">
-        <h1>All chats</h1>
-      </header>
+      <h1 className="page-title">All chats</h1>
       <ChatList load={chats} onOpen={onOpen} />
     </main>
   );

@@ -2,19 +2,7 @@
 
 .chats {
   max-width: 960px;
-  padding: var(--s6) var(--s8) 48px;
-}
-
-.chats-head {
-  margin-bottom: var(--s6);
-}
-
-.chats-head h1 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 30px;
-  line-height: 36px;
-  font-weight: 600;
+  padding: 0 var(--s6) 48px;
 }
 
 .chats-empty {
@@ -147,7 +135,7 @@
 }
 
 .chat-view-error {
-  margin: var(--s3) var(--s5) 0;
+  margin: var(--s3) var(--s6) 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
