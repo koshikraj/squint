@@ -29,19 +29,22 @@
   padding: var(--s3) var(--s3) var(--s2) var(--s3);
 }
 
-/* In Squint's window the chat fills its screen instead of floating. */
+/*
+ * In Squint's window the chat fills its screen instead of floating. It spans
+ * the whole width, so the messages scroll at the window's edge, and its parts
+ * are kept to the centered column by `--gutter`.
+ */
 .bubble[data-layout="window"] {
   position: relative;
   width: 100%;
-  max-width: 820px;
   height: 100%;
   min-height: 0;
-  margin: 0 auto;
   max-height: none;
   border: 0;
   border-radius: 0;
   box-shadow: none;
   animation: none;
+  --gutter: max(var(--s6), (100% - var(--column)) / 2 + var(--s6));
 }
 
 /* The chat screen's header: the chat's name on the left, its controls on the right. */
@@ -49,7 +52,7 @@
   flex: none;
   min-height: 64px;
   gap: var(--s3);
-  padding: var(--s2) var(--s6);
+  padding: var(--s2) var(--gutter);
   border-bottom: var(--edge);
 }
 
@@ -85,18 +88,17 @@
   right: 0;
 }
 
-/* In the window the chat lines up 24px in, like the pages beside it. */
 .bubble[data-layout="window"] .messages {
-  padding: var(--s4) var(--s6);
+  padding: var(--s4) var(--gutter);
   --fade: var(--s4);
 }
 
 .bubble[data-layout="window"] .bubble-empty {
-  padding-inline: var(--s6);
+  padding-inline: var(--gutter);
 }
 
 .bubble[data-layout="window"] :is(.composer, .bubble-readonly, .snap-tray) {
-  margin-inline: var(--s6);
+  margin-inline: var(--gutter);
 }
 
 /* Where a saved chat would have its message box. */
