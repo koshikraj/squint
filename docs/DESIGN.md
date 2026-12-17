@@ -53,7 +53,7 @@ Fredoka is round and bubbly, so it is kept for the few places that carry persona
 
 Spacing follows a 4px grid: 4, 8, 12, 16, 20, 24, 32.
 
-In Squint's window, every screen lines up the same way: a page's title and the open chat's header sit in a 64px band at the top, and content starts 24px in from the sidebar.
+In Squint's window, every screen lines up the same way: content reads in a centered column 820px wide (`--column`) with 24px inside it on each side, and a page's title and the open chat's header sit in a 64px band at the top. The chat spans the whole width so its messages scroll at the window's edge.
 
 ## Motion
 
