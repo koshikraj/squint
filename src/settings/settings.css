@@ -1,14 +1,8 @@
 .settings {
-  max-width: 680px;
-  padding: var(--s6) var(--s8) 48px;
-}
-
-.settings-title {
-  margin: 0 0 var(--s4);
-  font-family: var(--font-display);
-  font-size: 30px;
-  line-height: 36px;
-  font-weight: 600;
+  width: 100%;
+  max-width: var(--column);
+  margin-inline: auto;
+  padding: 0 var(--s6) 48px;
 }
 
 .settings-tabs {
@@ -41,7 +35,7 @@
 
 .settings-note code {
   padding: 1px 6px;
-  border-radius: 6px;
+  border-radius: var(--r-tiny);
   background: var(--mist);
   color: var(--ink);
 }
@@ -90,7 +84,7 @@
 }
 
 .agent-row {
-  border-radius: 20px;
+  border-radius: var(--r-card);
   background: var(--mist);
   transition: box-shadow 160ms ease;
 }
@@ -108,7 +102,7 @@
   min-height: 52px;
   padding: var(--s2) var(--s4);
   border: 0;
-  border-radius: 20px;
+  border-radius: var(--r-card);
   background: none;
   color: inherit;
   font: inherit;
@@ -433,7 +427,7 @@
   flex-direction: column;
   gap: var(--s3);
   padding: var(--s4);
-  border-radius: 20px;
+  border-radius: var(--r-card);
   border: 1.5px dashed var(--edge-color);
 }
 
@@ -445,14 +439,20 @@
   font-weight: 500;
 }
 
+/* Fields are pills, the same height as the buttons beside them. */
 .add-agent input,
 .shortcut-row select {
-  padding: var(--s2) var(--s3);
+  height: 38px;
+  padding: 0 var(--s4);
   border: 1.5px solid var(--edge-color);
-  border-radius: var(--r-soft);
+  border-radius: var(--r-pill);
   background: var(--paper);
   font-size: var(--text-body);
   font-weight: 400;
+}
+
+.shortcut-row .pill-button {
+  min-height: 38px;
 }
 
 .add-agent input:focus,

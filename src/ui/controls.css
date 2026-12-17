@@ -65,8 +65,9 @@
   scale: 0.94;
 }
 
+/* Still a circle when it's off, so the message box keeps its send button. */
 .round-button:disabled {
-  background: var(--mist);
+  background: color-mix(in srgb, var(--mist), var(--ink) 10%);
   color: var(--ink-soft);
   cursor: default;
 }

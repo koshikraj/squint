@@ -31,7 +31,7 @@ Contrast (WCAG): ink on paper 15.5:1, ink-soft on paper 6.2:1, ink on pop-tint 1
 
 | Role | Family | Size / line height | Weight |
 | --- | --- | --- | --- |
-| Wordmark, empty states, settings titles | Fredoka | 22 / 28 | 600 |
+| Wordmark, empty states, page and chat titles | Fredoka | 22 / 28 | 600 |
 | Body, messages | Lexend | 15 / 23 | 400 |
 | Labels, chips, buttons | Lexend | 13 / 18 | 500 |
 | Code | JetBrains Mono | 13 / 20 | 400 |
@@ -42,14 +42,18 @@ Fredoka is round and bubbly, so it is kept for the few places that carry persona
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--r-bubble` | 26px | Chat bubble, settings cards |
-| `--r-pill` | 999px | Input, buttons, chips, agent switcher |
-| `--r-soft` | 12px | Code blocks, permission card |
+| `--r-bubble` | 26px | Chat bubble, message box |
+| `--r-card` | 20px | Chat cards, agent rows, menus, your messages |
+| `--r-pill` | 999px | Buttons, chips, fields, agent switcher |
+| `--r-soft` | 12px | Code blocks, permission card, snaps and pictures inside cards |
+| `--r-tiny` | 6px | Inline code, key caps, badges |
 | `--r-select` | 10px | Selection outline |
 | `--edge` | 1.5px solid ink at 12% | Bubble edge |
 | `--lift` | `0 18px 40px -12px rgb(36 31 69 / 45%)` | Bubble only |
 
 Spacing follows a 4px grid: 4, 8, 12, 16, 20, 24, 32.
+
+In Squint's window, every screen lines up the same way: content reads in a centered column 820px wide (`--column`) with 24px inside it on each side, and a page's title and the open chat's header sit in a 64px band at the top. The chat spans the whole width so its messages scroll at the window's edge.
 
 ## Motion
 
