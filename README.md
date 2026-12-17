@@ -86,7 +86,7 @@ To move a floating chat into the window, press the expand button in its header. 
 
 Each agent in Settings sits on one line that sums up its main settings, such as "Opus 5.5 · High", or says what's stopping it, such as "Not signed in". Open it to change the options it offers, such as its model, effort, fast mode and permission mode. Squint reads the list from the agent itself, by starting it briefly the first time Settings is on screen. Each option starts at the agent's own default, and the ones you change turn pink. The refresh button reads the list again.
 
-- A change applies to new chats with that agent; Squint sets it right after the session starts.
+- A change applies to the next chat you start or carry on with that agent; Squint sets it right after the session starts.
 - If a saved value isn't offered any more, or another choice rules it out (Claude Code has no fast mode on Haiku), the chat says so and the agent's own setting is used.
 - "Use Claude Code's defaults" (or the agent you're on) clears your changes for that agent.
 - If reading the options fails, say because the agent isn't signed in, Squint tries again when you come back to Settings. An agent that doesn't answer within 2 minutes is stopped.
@@ -112,7 +112,12 @@ Press **Watch** in the chat to let the agent see the region as it is now, not ju
 
 ## Saved chats
 
-Squint keeps every chat once you've sent something. They're in the sidebar and under **All chats**; click one to read it. Saved chats are read-only for now.
+Squint keeps every chat once you've sent something. They're in the sidebar and under **All chats**. Click one to see it, and send a message or take a snap to carry on.
+
+- The chat's agent picks it up where it left off and remembers what was said: Squint asks it to resume the session (`session/resume`, or `session/load` for agents that only offer that). The chat says when it was picked up. If the agent no longer has the session, it starts afresh, and the chat says that too.
+- One chat is open at a time. Carrying on an old chat closes the open one, which stays saved; just looking at an old chat doesn't.
+- Switching agents in an old chat starts a new chat with that agent, and the old chat's snaps come along.
+- Watch needs a region picked since Squint started, so take a snap first.
 
 - Each chat has its own folder in `~/.local/share/dev.squint.app/chats/`, holding `chat.json` (the messages, the agent and its session id) and a copy of each snap you sent. Nothing leaves your machine; delete a folder to forget that chat.
 - The agent runs in the chat's folder, so it can open the snaps there.
@@ -176,7 +181,7 @@ The workflow stops if the tag doesn't match the version in those three files.
 | Agent processes | `src-tauri/src/agent.rs` | Starts agents in their own process group and streams their stdio to the UI |
 | Shortcut | `src-tauri/src/shortcut.rs` | Adds the GNOME custom shortcut |
 | Window | `src-tauri/src/windows.rs` | Squint's one window: the fullscreen capture or the app, and its size |
-| ACP client | `src/agents/acpDriver.ts` | Speaks ACP to the agent: sessions, prompts with images, tool calls, permissions |
+| ACP client | `src/agents/acpDriver.ts` | Speaks ACP to the agent: new and picked-up sessions, prompts with images, tool calls, permissions |
 | Chat state | `src/agents/useAgentChat.ts` | Turns agent updates into the chat transcript |
 | Main page | `src/app/` | Switches between capture and app, keeps the open chat running, sidebar and screens |
 | Capture | `src/overlay/` | Frozen screenshot, drag to select, bubble placement |

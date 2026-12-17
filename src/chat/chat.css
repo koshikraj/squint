@@ -29,19 +29,22 @@
   padding: var(--s3) var(--s3) var(--s2) var(--s3);
 }
 
-/* In Squint's window the chat fills its screen instead of floating. */
+/*
+ * In Squint's window the chat fills its screen instead of floating. It spans
+ * the whole width, so the messages scroll at the window's edge, and its parts
+ * are kept to the centered column by `--gutter`.
+ */
 .bubble[data-layout="window"] {
   position: relative;
   width: 100%;
-  max-width: 820px;
   height: 100%;
   min-height: 0;
-  margin: 0 auto;
   max-height: none;
   border: 0;
   border-radius: 0;
   box-shadow: none;
   animation: none;
+  --gutter: max(var(--s6), (100% - var(--column)) / 2 + var(--s6));
 }
 
 /* The chat screen's header: the chat's name on the left, its controls on the right. */
@@ -49,7 +52,7 @@
   flex: none;
   min-height: 64px;
   gap: var(--s3);
-  padding: var(--s2) var(--s5);
+  padding: var(--s2) var(--gutter);
   border-bottom: var(--edge);
 }
 
@@ -60,8 +63,9 @@
 
 .bubble-title h1 {
   margin: 0;
-  font-size: 16px;
-  line-height: 22px;
+  font-family: var(--font-display);
+  font-size: var(--text-display);
+  line-height: var(--leading-display);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -85,7 +89,16 @@
 }
 
 .bubble[data-layout="window"] .messages {
-  padding-top: var(--s4);
+  padding: var(--s4) var(--gutter);
+  --fade: var(--s4);
+}
+
+.bubble[data-layout="window"] .bubble-empty {
+  padding-inline: var(--gutter);
+}
+
+.bubble[data-layout="window"] :is(.composer, .bubble-readonly, .snap-tray) {
+  margin-inline: var(--gutter);
 }
 
 /* Where a saved chat would have its message box. */
@@ -93,7 +106,7 @@
   flex: none;
   margin: 0 var(--s3) var(--s3);
   padding: var(--s3) var(--s4);
-  border-radius: 24px;
+  border-radius: var(--r-bubble);
   background: var(--mist);
   color: var(--ink-soft);
   font-size: var(--text-label);
@@ -202,7 +215,7 @@
   list-style: none;
   background: var(--paper);
   border: var(--edge);
-  border-radius: 18px;
+  border-radius: var(--r-card);
   box-shadow: var(--lift);
   animation: bubble-in 200ms var(--spring) both;
   transform-origin: top left;
@@ -219,7 +232,7 @@
   right: -4px;
   bottom: -3px;
   padding: 1.5px;
-  border-radius: 7px;
+  border-radius: var(--r-tiny);
   background: var(--paper);
 }
 
@@ -281,8 +294,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--s3);
-  padding: var(--s2) var(--s5) var(--s4);
+  padding: var(--s3) var(--s5) var(--s4);
   overscroll-behavior: contain;
+  /* Messages fade out under the header instead of being cut off. */
+  --fade: var(--s3);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--fade));
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--fade));
 }
 
 .msg-user {
@@ -290,7 +307,7 @@
   max-width: 85%;
   margin: 0;
   padding: var(--s2) var(--s4);
-  border-radius: 20px 20px 6px 20px;
+  border-radius: var(--r-card) var(--r-card) var(--r-tiny) var(--r-card);
   background: var(--pop-tint);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -335,7 +352,7 @@
 
 .msg-agent :not(pre) > code {
   padding: 1px 6px;
-  border-radius: 6px;
+  border-radius: var(--r-tiny);
   background: var(--mist);
   font-size: 0.88em;
 }
@@ -483,7 +500,7 @@
   gap: var(--s2);
   margin: 0 var(--s3) var(--s3);
   padding: 5px 5px 5px var(--s4);
-  border-radius: 24px;
+  border-radius: var(--r-bubble);
   background: var(--mist);
 }
 
@@ -543,7 +560,7 @@
   max-width: 112px;
   object-fit: cover;
   border: var(--edge);
-  border-radius: 12px;
+  border-radius: var(--r-soft);
   background: var(--mist);
 }
 

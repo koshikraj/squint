@@ -7,7 +7,8 @@ import type { WatchState } from "../chat/ChatBubble";
 import type { Capture, Crop, PixelRect } from "../lib/capture";
 import { lookLive, onLiveStopped, startLive, stopLive } from "../lib/live";
 import { isTauri } from "../lib/platform";
-import { createChat, keepSnap } from "./store";
+import { fromSavedItems, type SavedChat } from "./saved";
+import { createChat, keepSnap, loadSnap, snapUrl } from "./store";
 import { useChatSaver } from "./useChatSaver";
 
 /** A selection waiting to be sent to the agent. */
@@ -35,6 +36,8 @@ export function useLiveChat(agents: AgentConfig[], defaultAgentId: string) {
   const [watched, setWatched] = useState<Crop | null>(null);
   // Snaps already sent in this chat, carried into a new chat when the agent changes.
   const sentSnaps = useRef<Crop[]>([]);
+  // A picked-up chat's earlier snaps, read from its folder only if they're carried.
+  const olderSnaps = useRef<{ dir: string; names: string[] } | null>(null);
   const keyRef = useRef(chatKey);
   keyRef.current = chatKey;
 
@@ -71,10 +74,57 @@ export function useLiveChat(agents: AgentConfig[], defaultAgentId: string) {
     setAgentId(null);
     setSnaps([]);
     sentSnaps.current = [];
+    olderSnaps.current = null;
     setWatch("off");
     setWatched(null);
     void stopLive();
   }, []);
+
+  /**
+   * Picks a saved chat up again with its agent, in place of the open chat.
+   * `message` goes to the agent once it's ready.
+   */
+  const resume = useCallback(
+    (saved: SavedChat, dir: string, message?: string) => {
+      end();
+      const key: ChatKey = {
+        id: saved.id,
+        cwd: saved.cwd,
+        message,
+        resume: {
+          sessionId: saved.sessionId,
+          createdAt: saved.createdAt,
+          items: fromSavedItems(saved.items, dir, snapUrl),
+        },
+      };
+      keyRef.current = key;
+      olderSnaps.current = { dir, names: saved.snaps };
+      setChatKey(key);
+      setAgentId(saved.agentId);
+      setStartedAt(saved.createdAt);
+    },
+    [end],
+  );
+
+  /** The snaps sent so far in this chat, including a picked-up chat's earlier ones. */
+  const carriedSnaps = async (): Promise<Crop[]> => {
+    const older = olderSnaps.current;
+    const read = older
+      ? await Promise.all(older.names.map((name) => loadSnap(older.dir, name).catch(() => null)))
+      : [];
+    return [...read.filter((c): c is Crop => c !== null), ...sentSnaps.current];
+  };
+
+  /** Moves a saved chat's snaps into a new chat with another agent. */
+  const startFrom = async (saved: SavedChat, dir: string, id: string) => {
+    end();
+    olderSnaps.current = { dir, names: saved.snaps };
+    const carried = await carriedSnaps();
+    olderSnaps.current = null;
+    await begin();
+    setSnaps(carried.map(newSnap));
+    setAgentId(id);
+  };
 
   /** Starts a chat in a folder of its own, unless one is open. */
   const begin = useCallback(async (): Promise<ChatKey> => {
@@ -120,14 +170,14 @@ export function useLiveChat(agents: AgentConfig[], defaultAgentId: string) {
    */
   const switchAgent = (id: string) => {
     if (!chatKey || !chat.items.some((it) => it.kind === "user")) return setAgentId(id);
-    const carried = sentSnaps.current.map(newSnap);
-    void createChat()
-      .then((next) => {
+    void Promise.all([carriedSnaps(), createChat()])
+      .then(([carried, next]) => {
         sentSnaps.current = [];
+        olderSnaps.current = null;
         keyRef.current = { id: next.id, cwd: next.dir };
         setChatKey(keyRef.current);
         setStartedAt(Date.now());
-        setSnaps((prev) => [...carried, ...prev]);
+        setSnaps((prev) => [...carried.map(newSnap), ...prev]);
         setAgentId(id);
       })
       .catch(() => setAgentId(id));
@@ -181,6 +231,8 @@ export function useLiveChat(agents: AgentConfig[], defaultAgentId: string) {
     watch,
     begin,
     end,
+    resume,
+    startFrom,
     addSnap,
     removeSnap,
     send,

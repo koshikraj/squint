@@ -32,8 +32,10 @@
   --leading-code: 20px;
 
   --r-bubble: 26px;
+  --r-card: 20px;
   --r-pill: 999px;
   --r-soft: 12px;
+  --r-tiny: 6px;
   --r-select: 10px;
   --edge: 1.5px solid var(--edge-color);
   --lift: 0 18px 40px -12px rgb(36 31 69 / 45%);
@@ -45,6 +47,9 @@
   --s5: 20px;
   --s6: 24px;
   --s8: 32px;
+
+  /* The centered column that every screen in Squint's window reads in. */
+  --column: 820px;
 
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);

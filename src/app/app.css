@@ -15,6 +15,18 @@
   overflow-y: auto;
 }
 
+/* A page's title sits in the same 64px band as the open chat's header. */
+.page-title {
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+  margin: 0 0 var(--s2);
+  font-family: var(--font-display);
+  font-size: var(--text-display);
+  line-height: var(--leading-display);
+  font-weight: 600;
+}
+
 /* Sidebar */
 
 .sidebar {
@@ -65,8 +77,8 @@
 .sidebar-brand span {
   flex: 1;
   font-family: var(--font-display);
-  font-size: 21px;
-  line-height: 26px;
+  font-size: var(--text-display);
+  line-height: var(--leading-display);
   font-weight: 600;
 }
 

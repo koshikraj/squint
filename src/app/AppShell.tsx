@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { ChatSummary } from "../chats/saved";
 import type { ChatListState } from "../chats/useChatList";
 import { ChatList } from "../home/ChatList";
-import { ChatView } from "../home/ChatView";
 import { Settings, type CaptureError } from "../settings/Settings";
 import type { Screen } from "./screens";
 import { Rail, Sidebar, type OpenChat } from "./Sidebar";
@@ -19,12 +18,23 @@ type Props = {
   open: OpenChat | null;
   /** The open chat, drawn by the page that runs it. */
   openChat: ReactNode;
+  /** A saved chat, drawn by the page, which can pick it up again. */
+  savedChat: (chat: ChatSummary) => ReactNode;
   onNewCapture: () => void;
   captureError: CaptureError | null;
 };
 
 /** The app window: the sidebar and the screen it picks. */
-export function AppShell({ screen, onScreen, chats, open, openChat, onNewCapture, captureError }: Props) {
+export function AppShell({
+  screen,
+  onScreen,
+  chats,
+  open,
+  openChat,
+  savedChat,
+  onNewCapture,
+  captureError,
+}: Props) {
   const narrow = useNarrow();
   const [hidden, setHidden] = useState(readHidden);
   // On a narrow window the sidebar opens over the page.
@@ -86,6 +96,7 @@ export function AppShell({ screen, onScreen, chats, open, openChat, onNewCapture
           screen={screen}
           chats={chats}
           openChat={open ? openChat : null}
+          savedChat={savedChat}
           onOpen={openSaved}
           onScreen={go}
           captureError={captureError}
@@ -99,6 +110,7 @@ function Content({
   screen,
   chats,
   openChat,
+  savedChat,
   onOpen,
   onScreen,
   captureError,
@@ -106,12 +118,13 @@ function Content({
   screen: Screen;
   chats: ChatListState;
   openChat: ReactNode;
+  savedChat: (chat: ChatSummary) => ReactNode;
   onOpen: (chat: ChatSummary) => void;
   onScreen: (screen: Screen) => void;
   captureError: CaptureError | null;
 }) {
   if (screen.name === "live" && openChat) return openChat;
-  if (screen.name === "saved") return <ChatView key={screen.chat.id} chat={screen.chat} />;
+  if (screen.name === "saved") return savedChat(screen.chat);
   if (screen.name === "settings") {
     return (
       <Settings
@@ -123,9 +136,7 @@ function Content({
   }
   return (
     <main className="chats">
-      <header className="chats-head">
-        <h1>All chats</h1>
-      </header>
+      <h1 className="page-title">All chats</h1>
       <ChatList load={chats} onOpen={onOpen} />
     </main>
   );

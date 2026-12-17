@@ -53,7 +53,14 @@ export function applyUpdate(items: ChatItem[], u: AgentUpdate): ChatItem[] {
  * One conversation, saved in its own folder, where the agent runs. A new one,
  * or a different agent, starts a fresh session.
  */
-export type ChatKey = { id: string; cwd: string };
+export type ChatKey = {
+  id: string;
+  cwd: string;
+  /** A saved chat picked up again: what was said, and the agent's session to resume. */
+  resume?: { sessionId: string | null; createdAt: number; items: ChatItem[] };
+  /** A message to send as soon as the agent is ready. */
+  message?: string;
+};
 
 type Options = {
   agent: AgentConfig | null;
@@ -64,6 +71,16 @@ type Options = {
 };
 
 type Outgoing = { text: string; snaps: Crop[] };
+
+type Start = {
+  chat: ChatKey | null;
+  agentId?: string;
+  attempt: number;
+  retry: boolean;
+  resumeId: string | null;
+  /** Snaps the new session gets with the next message, unless it picks up the old one. */
+  carry: Crop[];
+};
 
 /**
  * Builds one prompt: the live region while watching, then the snaps, then the
@@ -131,13 +148,13 @@ export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
   // Bumped to restart the agent after it failed to start or stopped.
   const [attempt, setAttempt] = useState(0);
   const [sessionId, setSessionId] = useState<string | null>(null);
+  // The agent's session for this chat, picked up again after a restart.
+  const lastSession = useRef<string | null>(null);
   // The chat `items` belong to. Right after the chat changes it still names
   // the old one, until the new session starts and clears them.
   const [itemsChatId, setItemsChatId] = useState<string | null>(null);
-  const started = useRef<{ chatId: string | null; agentId?: string; attempt: number }>({
-    chatId: null,
-    attempt: 0,
-  });
+  // How the current session was started, so a repeat run starts it the same way.
+  const started = useRef<Start>({ chat: null, attempt: 0, retry: false, resumeId: null, carry: [] });
   const session = useRef<AgentSession | null>(null);
   // Snaps this session has been sent, and snaps from an earlier session of the
   // same chat that the next message sends again.
@@ -198,22 +215,39 @@ export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
     if (!current || !chat) return;
     let alive = true;
     const prev = started.current;
-    const sameChat = prev.chatId === chat.id;
-    const retry = sameChat && prev.agentId === current.id && prev.attempt !== attempt;
-    started.current = { chatId: chat.id, agentId: current.id, attempt };
-    if (retry) {
-      notice(`Starting ${current.name} again…`, "info");
-    } else {
-      setItems([]);
-      setItemsChatId(chat.id);
-      queue.current = [];
-    }
+    // React runs effects twice in development: the second run must start the
+    // same way as the first, not as a switch to another agent.
+    const again = prev.chat === chat && prev.agentId === current.id && prev.attempt === attempt;
+    const sameChat = prev.chat?.id === chat.id;
+    const retry = again ? prev.retry : sameChat && prev.agentId === current.id && prev.attempt !== attempt;
+    // The session to pick up: this chat's own after a restart, or a saved chat's.
+    const saved = chat.resume?.sessionId ?? null;
+    const resumeId = again
+      ? prev.resumeId
+      : retry
+        ? (lastSession.current ?? saved)
+        : sameChat
+          ? null
+          : saved;
     // A new session hasn't seen this chat's snaps yet.
-    resend.current = sameChat ? [...resend.current, ...seen.current] : [];
+    const carry = again ? prev.carry : sameChat ? [...resend.current, ...seen.current] : [];
+    started.current = { chat, agentId: current.id, attempt, retry, resumeId, carry };
+    if (retry) {
+      if (!again) notice(`Starting ${current.name} again…`, "info");
+    } else {
+      const first: ChatItem[] = chat.message
+        ? [{ kind: "user", id: nextId("u"), text: chat.message }]
+        : [];
+      setItems([...(chat.resume?.items ?? []), ...first]);
+      setItemsChatId(chat.id);
+      queue.current = chat.message ? [{ text: chat.message, snaps: [] }] : [];
+      lastSession.current = null;
+    }
+    resend.current = [];
     seen.current = [];
     imagesShown.current = false;
     setStatus("connecting");
-    setSessionId(null);
+    setSessionId(resumeId);
 
     const handlers: AgentHandlers = {
       onUpdate: (u) => {
@@ -237,12 +271,26 @@ export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
       },
     };
 
-    driver(current, chat.cwd, handlers)
+    driver(current, chat.cwd, handlers, resumeId)
       .then(async (s) => {
         if (!alive) return s.close();
         session.current = s;
+        lastSession.current = s.id;
         setSessionId(s.id);
         setStatus("ready");
+        const pickedUp = s.opened !== "new";
+        // An agent that picked the session up has seen what was sent in it.
+        if (pickedUp) imagesShown.current = true;
+        else resend.current = carry;
+        if (resumeId) {
+          const said = pickedUp
+            ? `Picked up again at ${timeNow()}. ${current.name} remembers this chat.`
+            : `${current.name} couldn't pick this chat up, so it starts afresh and doesn't remember what was said above.`;
+          const item: ChatItem = { kind: "notice", id: nextId("n"), text: said, tone: "info" };
+          // Read now: the queue empties before React runs the update.
+          const waiting = queue.current.length;
+          setItems((prev) => beforeQueued(prev, item, waiting));
+        }
         for (const note of s.notes) notice(note, "info");
         while (queue.current.length > 0 && session.current === s) {
           await runPrompt(queue.current.shift()!);
@@ -309,6 +357,24 @@ export function useAgentChat({ agent, chat, driver, liveFrame }: Options) {
 
   return { items, itemsChatId, status, sessionId, send, stop, answer, notice };
 }
+
+/**
+ * Puts `item` before the last `queued` messages you sent, which the agent
+ * hasn't seen yet, so it reads in the order things happened.
+ */
+export function beforeQueued(items: ChatItem[], item: ChatItem, queued: number): ChatItem[] {
+  let at = items.length;
+  let found = 0;
+  for (let i = items.length - 1; i >= 0 && found < queued; i--) {
+    if (items[i].kind === "user") {
+      found++;
+      at = i;
+    }
+  }
+  return [...items.slice(0, at), item, ...items.slice(at)];
+}
+
+const timeNow = () => new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 function message(err: unknown): string {
   if (err instanceof Error) return err.message;

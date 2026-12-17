@@ -63,17 +63,24 @@ export function snapNames(items: SavedItem[]): string[] {
 }
 
 /**
- * Saved items, ready to show: snaps become image URLs, and a permission
- * request nobody answered says so instead of offering buttons.
+ * Saved items, ready to show and to carry on with: snaps become image URLs
+ * and keep their paths in the chat's folder `dir`, and a permission request
+ * nobody answered says so instead of offering buttons.
  */
-export function fromSavedItems(items: SavedItem[], snapUrl: (name: string) => string): ChatItem[] {
+export function fromSavedItems(
+  items: SavedItem[],
+  dir: string,
+  snapUrl: (dir: string, name: string) => string,
+): ChatItem[] {
   return items.map((it): ChatItem => {
     if (it.kind === "user") {
+      const snaps = it.snaps && it.snaps.length > 0 ? it.snaps : undefined;
       return {
         kind: "user",
         id: it.id,
         text: it.text,
-        images: it.snaps && it.snaps.length > 0 ? it.snaps.map(snapUrl) : undefined,
+        images: snaps?.map((name) => snapUrl(dir, name)),
+        snapPaths: snaps?.map((name) => `${dir}/${name}`),
       };
     }
     if (it.kind === "permission" && it.answer === undefined) {

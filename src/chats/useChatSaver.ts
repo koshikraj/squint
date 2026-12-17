@@ -51,7 +51,7 @@ export function useChatSaver({ chat, agent, items, itemsChatId, sessionId }: Opt
     if (!chat || chat.id !== itemsChatId || !agentId || !agentName) return;
     if (!items.some((it) => it.kind === "user")) return;
     const now = Date.now();
-    if (!createdAt.current.has(chat.id)) createdAt.current.set(chat.id, now);
+    if (!createdAt.current.has(chat.id)) createdAt.current.set(chat.id, chat.resume?.createdAt ?? now);
     const saved = toSavedItems(items);
     pending.current = {
       version: 1,

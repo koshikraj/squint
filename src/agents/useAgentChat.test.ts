@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChatItem } from "../chat/types";
 import type { Crop } from "../lib/capture";
-import { applyUpdate, buildPrompt } from "./useAgentChat";
+import { applyUpdate, beforeQueued, buildPrompt } from "./useAgentChat";
 
 describe("applyUpdate", () => {
   it("joins streamed text into one agent message", () => {
@@ -102,5 +102,22 @@ describe("buildPrompt", () => {
     const text = parts[4].type === "text" ? parts[4].text : "";
     expect(text).toContain("The first attached image shows the part of my screen I'm watching");
     expect(text).toContain("I also selected another part of my screen");
+  });
+});
+
+describe("beforeQueued", () => {
+  const note: ChatItem = { kind: "notice", id: "n", text: "Picked up again.", tone: "info" };
+  const said: ChatItem[] = [
+    { kind: "user", id: "u1", text: "Why?" },
+    { kind: "agent", id: "a1", text: "Because." },
+    { kind: "user", id: "u2", text: "And now?" },
+  ];
+
+  it("goes before the messages the agent hasn't had yet", () => {
+    expect(beforeQueued(said, note, 1).map((i) => i.id)).toEqual(["u1", "a1", "n", "u2"]);
+  });
+
+  it("goes at the end when nothing is waiting", () => {
+    expect(beforeQueued(said, note, 0).map((i) => i.id)).toEqual(["u1", "a1", "u2", "n"]);
   });
 });

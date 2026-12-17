@@ -88,7 +88,7 @@ export function Settings({ tab, onTab, captureError }: Props) {
 
   return (
     <main className="settings">
-      <h1 className="settings-title">Settings</h1>
+      <h1 className="page-title">Settings</h1>
       <div className="segmented settings-tabs" role="tablist" aria-label="Settings">
         {TABS.map((t) => (
           <button

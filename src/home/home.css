@@ -1,20 +1,10 @@
 /* Saved chats: the list of cards and a read-only chat. */
 
 .chats {
-  max-width: 960px;
-  padding: var(--s6) var(--s8) 48px;
-}
-
-.chats-head {
-  margin-bottom: var(--s6);
-}
-
-.chats-head h1 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 30px;
-  line-height: 36px;
-  font-weight: 600;
+  width: 100%;
+  max-width: var(--column);
+  margin-inline: auto;
+  padding: 0 var(--s6) 48px;
 }
 
 .chats-empty {
@@ -62,7 +52,7 @@
   gap: 4px;
   padding: var(--s2) var(--s2) var(--s3);
   border: 0;
-  border-radius: 20px;
+  border-radius: var(--r-card);
   background: var(--mist);
   color: var(--ink);
   font: inherit;
@@ -93,7 +83,7 @@
   height: 104px;
   margin-bottom: 6px;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--r-soft);
   background: var(--paper);
 }
 
@@ -147,7 +137,9 @@
 }
 
 .chat-view-error {
-  margin: var(--s3) var(--s5) 0;
+  width: calc(100% - 2 * var(--s6));
+  max-width: calc(var(--column) - 2 * var(--s6));
+  margin: var(--s3) auto 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
