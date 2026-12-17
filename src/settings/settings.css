@@ -437,14 +437,20 @@
   font-weight: 500;
 }
 
+/* Fields are pills, the same height as the buttons beside them. */
 .add-agent input,
 .shortcut-row select {
-  padding: var(--s2) var(--s3);
+  height: 38px;
+  padding: 0 var(--s4);
   border: 1.5px solid var(--edge-color);
-  border-radius: var(--r-soft);
+  border-radius: var(--r-pill);
   background: var(--paper);
   font-size: var(--text-body);
   font-weight: 400;
+}
+
+.shortcut-row .pill-button {
+  min-height: 38px;
 }
 
 .add-agent input:focus,
