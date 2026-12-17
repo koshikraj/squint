@@ -32,8 +32,10 @@
   --leading-code: 20px;
 
   --r-bubble: 26px;
+  --r-card: 20px;
   --r-pill: 999px;
   --r-soft: 12px;
+  --r-tiny: 6px;
   --r-select: 10px;
   --edge: 1.5px solid var(--edge-color);
   --lift: 0 18px 40px -12px rgb(36 31 69 / 45%);

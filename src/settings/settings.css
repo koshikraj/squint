@@ -33,7 +33,7 @@
 
 .settings-note code {
   padding: 1px 6px;
-  border-radius: 6px;
+  border-radius: var(--r-tiny);
   background: var(--mist);
   color: var(--ink);
 }
@@ -82,7 +82,7 @@
 }
 
 .agent-row {
-  border-radius: 20px;
+  border-radius: var(--r-card);
   background: var(--mist);
   transition: box-shadow 160ms ease;
 }
@@ -100,7 +100,7 @@
   min-height: 52px;
   padding: var(--s2) var(--s4);
   border: 0;
-  border-radius: 20px;
+  border-radius: var(--r-card);
   background: none;
   color: inherit;
   font: inherit;
@@ -425,7 +425,7 @@
   flex-direction: column;
   gap: var(--s3);
   padding: var(--s4);
-  border-radius: 20px;
+  border-radius: var(--r-card);
   border: 1.5px dashed var(--edge-color);
 }
 

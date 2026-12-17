@@ -104,7 +104,7 @@
   flex: none;
   margin: 0 var(--s3) var(--s3);
   padding: var(--s3) var(--s4);
-  border-radius: 24px;
+  border-radius: var(--r-bubble);
   background: var(--mist);
   color: var(--ink-soft);
   font-size: var(--text-label);
@@ -213,7 +213,7 @@
   list-style: none;
   background: var(--paper);
   border: var(--edge);
-  border-radius: 18px;
+  border-radius: var(--r-card);
   box-shadow: var(--lift);
   animation: bubble-in 200ms var(--spring) both;
   transform-origin: top left;
@@ -230,7 +230,7 @@
   right: -4px;
   bottom: -3px;
   padding: 1.5px;
-  border-radius: 7px;
+  border-radius: var(--r-tiny);
   background: var(--paper);
 }
 
@@ -305,7 +305,7 @@
   max-width: 85%;
   margin: 0;
   padding: var(--s2) var(--s4);
-  border-radius: 20px 20px 6px 20px;
+  border-radius: var(--r-card) var(--r-card) var(--r-tiny) var(--r-card);
   background: var(--pop-tint);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -350,7 +350,7 @@
 
 .msg-agent :not(pre) > code {
   padding: 1px 6px;
-  border-radius: 6px;
+  border-radius: var(--r-tiny);
   background: var(--mist);
   font-size: 0.88em;
 }
@@ -498,7 +498,7 @@
   gap: var(--s2);
   margin: 0 var(--s3) var(--s3);
   padding: 5px 5px 5px var(--s4);
-  border-radius: 24px;
+  border-radius: var(--r-bubble);
   background: var(--mist);
 }
 
@@ -558,7 +558,7 @@
   max-width: 112px;
   object-fit: cover;
   border: var(--edge);
-  border-radius: 12px;
+  border-radius: var(--r-soft);
   background: var(--mist);
 }
 

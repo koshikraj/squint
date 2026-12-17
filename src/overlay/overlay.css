@@ -78,7 +78,7 @@
 .overlay-hint kbd {
   margin-left: var(--s2);
   padding: 1px 8px;
-  border-radius: 7px;
+  border-radius: var(--r-tiny);
   background: var(--mist);
   border-bottom: 2px solid var(--edge-color);
   font: inherit;
