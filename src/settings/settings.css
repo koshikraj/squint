@@ -1,5 +1,7 @@
 .settings {
-  max-width: 680px;
+  width: 100%;
+  max-width: var(--column);
+  margin-inline: auto;
   padding: 0 var(--s6) 48px;
 }
 

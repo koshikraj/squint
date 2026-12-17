@@ -1,7 +1,9 @@
 /* Saved chats: the list of cards and a read-only chat. */
 
 .chats {
-  max-width: 960px;
+  width: 100%;
+  max-width: var(--column);
+  margin-inline: auto;
   padding: 0 var(--s6) 48px;
 }
 
@@ -135,7 +137,9 @@
 }
 
 .chat-view-error {
-  margin: var(--s3) var(--s6) 0;
+  width: calc(100% - 2 * var(--s6));
+  max-width: calc(var(--column) - 2 * var(--s6));
+  margin: var(--s3) auto 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
