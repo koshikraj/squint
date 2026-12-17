@@ -1,7 +1,7 @@
 /* Saved chats: the list of cards and a read-only chat. */
 
 .chats {
-  max-width: 640px;
+  max-width: 960px;
   padding: var(--s6) var(--s8) 48px;
 }
 
@@ -9,8 +9,7 @@
   margin-bottom: var(--s6);
 }
 
-.chats-head h1,
-.chat-view-head h1 {
+.chats-head h1 {
   margin: 0;
   font-family: var(--font-display);
   font-size: 30px;
@@ -112,8 +111,7 @@
   text-overflow: ellipsis;
 }
 
-.chat-card-meta,
-.chat-view-head p {
+.chat-card-meta {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -132,36 +130,24 @@
   text-overflow: ellipsis;
 }
 
-/* One saved chat */
+/* One saved chat: the agent it was with, in place of the open chat's agent menu */
 
-.chat-view {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
+.chat-view-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  height: 38px;
+  padding: 0 var(--s3) 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--mist);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  font-weight: 500;
+  white-space: nowrap;
 }
 
-.chat-view-back {
-  align-self: flex-start;
-  padding-left: var(--s2);
-}
-
-.chat-view-back-icon {
-  rotate: 90deg;
-}
-
-.chat-view-head p {
-  margin: var(--s1) 0 0;
-}
-
-.chat-view .settings-note {
-  margin: 0;
-}
-
-/* The page scrolls, not the list. */
-.chat-view .messages {
-  flex: none;
-  overflow: visible;
-  padding: var(--s2) 0 0;
+.chat-view-error {
+  margin: var(--s3) var(--s5) 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

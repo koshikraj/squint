@@ -1,35 +1,117 @@
-use tauri::{AppHandle, Emitter, LogicalSize, Manager, WebviewWindow};
+use std::{fs, path::PathBuf, sync::Mutex};
+
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalSize, WebviewWindow, Window};
 
 use crate::capture::CaptureState;
 
-pub const OVERLAY: &str = "overlay";
-pub const SETTINGS: &str = "settings";
+/// Squint's one window. It is either the capture, a fullscreen layer with the
+/// frozen screen and the floating chat, or the app, a normal window with the
+/// sidebar, chats and settings. Both are the same page, so a chat can move
+/// from one to the other without restarting its agent.
+pub const MAIN: &str = "main";
 
-fn window(app: &AppHandle, label: &str) -> Option<WebviewWindow> {
-    app.get_webview_window(label)
+const MIN_APP: Size = Size { width: 560.0, height: 480.0 };
+const DEFAULT_APP: Size = Size { width: 1040.0, height: 680.0 };
+
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+enum Mode {
+    #[default]
+    Hidden,
+    Capture,
+    App,
 }
 
-pub fn show_settings(app: &AppHandle) {
-    if let Some(w) = window(app, SETTINGS) {
-        let _ = w.unminimize();
-        let _ = w.show();
-        let _ = w.set_focus();
+/// The app window's size in logical pixels.
+#[derive(Clone, Copy, Serialize, Deserialize)]
+struct Size {
+    width: f64,
+    height: f64,
+}
+
+/// A screen of the app to open, e.g. `settings`. None leaves the choice to the page.
+#[derive(Clone, Serialize)]
+pub struct OpenRequest {
+    screen: Option<String>,
+}
+
+#[derive(Default)]
+pub struct WindowState {
+    mode: Mutex<Mode>,
+    /// The app window's size as you last left it.
+    size: Mutex<Option<Size>>,
+    /// Where the app should open, until the page picks it up.
+    open: Mutex<Option<OpenRequest>>,
+    file: Option<PathBuf>,
+}
+
+impl WindowState {
+    /// Reads the app window's saved size.
+    pub fn load(app: &AppHandle) -> Self {
+        let file = app.path().app_config_dir().ok().map(|d| d.join("window.json"));
+        let size = file
+            .as_ref()
+            .and_then(|f| fs::read_to_string(f).ok())
+            .and_then(|s| serde_json::from_str::<Size>(&s).ok())
+            .filter(|s| s.width >= MIN_APP.width && s.height >= MIN_APP.height);
+        Self {
+            size: Mutex::new(size),
+            file,
+            ..Self::default()
+        }
+    }
+
+    fn mode(&self) -> Mode {
+        self.mode.lock().map(|m| *m).unwrap_or_default()
+    }
+
+    /// Sets the mode and returns the one it replaces.
+    fn set_mode(&self, mode: Mode) -> Mode {
+        self.mode
+            .lock()
+            .map(|mut m| std::mem::replace(&mut *m, mode))
+            .unwrap_or_default()
+    }
+
+    fn size(&self) -> Size {
+        self.size.lock().ok().and_then(|s| *s).unwrap_or(DEFAULT_APP)
+    }
+
+    /// Writes the app window's size to disk, so it opens at that size next time.
+    pub fn save(&self) {
+        let (Some(file), Some(size)) = (&self.file, self.size.lock().ok().and_then(|s| *s)) else {
+            return;
+        };
+        if let Some(dir) = file.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
+        if let Ok(json) = serde_json::to_string(&size) {
+            let _ = fs::write(file, json);
+        }
     }
 }
 
-/// Shows the overlay as a fullscreen layer over everything.
+fn window(app: &AppHandle) -> Option<WebviewWindow> {
+    app.get_webview_window(MAIN)
+}
+
+/// Shows the capture as a fullscreen layer over everything.
 ///
-/// The overlay stays decorated: GTK hides the title bar and resize edges while
-/// a window is fullscreen and brings them back for the chat window. (Created
-/// without decorations, it never gets a usable title bar on Wayland, and
-/// Tauri's frameless resize handler would take clicks at the screen edges.)
-pub fn show_overlay_window(app: &AppHandle) {
-    if let Some(w) = window(app, OVERLAY) {
+/// The window stays decorated: GTK hides the title bar and resize edges while
+/// a window is fullscreen and brings them back for the app. (Created without
+/// decorations, it never gets a usable title bar on Wayland, and Tauri's
+/// frameless resize handler would take clicks at the screen edges.)
+pub fn show_capture_window(app: &AppHandle) {
+    let state = app.state::<WindowState>();
+    if state.set_mode(Mode::Capture) == Mode::App {
+        state.save();
+    }
+    if let Some(w) = window(app) {
         // GNOME won't fullscreen a fixed-size window that isn't already
-        // screen-sized, so the overlay must stay resizable (it shows as a plain
-        // 800×600 window otherwise). Undo the chat window's minimum size too.
+        // screen-sized, so the window must stay resizable. Undo the app's
+        // minimum size too.
         let _ = w.set_resizable(true);
-        let _ = w.set_min_size(None::<tauri::LogicalSize<f64>>);
+        let _ = w.set_min_size(None::<LogicalSize<f64>>);
         let _ = w.set_skip_taskbar(true);
         let _ = w.set_always_on_top(true);
         let _ = w.set_fullscreen(true);
@@ -38,65 +120,119 @@ pub fn show_overlay_window(app: &AppHandle) {
     }
 }
 
-/// Turns the overlay into an ordinary chat window you can move and resize, so
-/// the screen underneath can be used while the agent watches the selected
-/// region. GNOME decides where it goes.
-#[tauri::command]
-pub fn overlay_as_window(app: AppHandle) {
-    if let Some(w) = window(&app, OVERLAY) {
-        // No size is set here: a window leaving fullscreen goes back to the
-        // size it had before, which is the overlay's 440×680 from the config
-        // the first time and after that the size you last gave the chat.
-        let _ = w.set_min_size(Some(LogicalSize::new(360.0, 420.0)));
-        // A window leaving fullscreen keeps its fullscreen spot: the top-left
-        // corner, partly under GNOME's top bar. Hidden and shown again, it is
-        // placed like a new window instead.
-        let _ = w.hide();
-        let _ = w.set_fullscreen(false);
-        let _ = w.set_always_on_top(false);
-        let _ = w.set_skip_taskbar(false);
-        let _ = w.set_title("Squint");
-        let _ = w.show();
+/// Shows the app: an ordinary window you can move and resize, at the size you
+/// last gave it. GNOME decides where it goes.
+pub fn show_app_window(app: &AppHandle) {
+    let Some(w) = window(app) else { return };
+    let state = app.state::<WindowState>();
+    let was = state.set_mode(Mode::App);
+    if was == Mode::App && w.is_visible().unwrap_or(false) {
+        let _ = w.unminimize();
         let _ = w.set_focus();
+        return;
     }
+    // A window leaving fullscreen keeps its fullscreen spot: the top-left
+    // corner, partly under GNOME's top bar. Hidden and shown again, it is
+    // placed like a new window instead.
+    let _ = w.hide();
+    let _ = w.set_fullscreen(false);
+    let _ = w.set_always_on_top(false);
+    let _ = w.set_skip_taskbar(false);
+    let _ = w.set_min_size(Some(LogicalSize::new(MIN_APP.width, MIN_APP.height)));
+    let size = state.size();
+    let _ = w.set_size(LogicalSize::new(size.width, size.height));
+    let _ = w.set_title("Squint");
+    let _ = w.show();
+    let _ = w.set_focus();
 }
 
-/// The overlay or chat window was closed from its title bar: end live view
-/// and tell the page to drop the chat.
-pub fn overlay_dismissed(app: &AppHandle) {
-    #[cfg(target_os = "linux")]
-    crate::live::stop(app);
-    app.state::<CaptureState>().settle_reveal();
-    let _ = app.emit_to(OVERLAY, "overlay:dismissed", ());
-}
-
-pub fn hide_overlay_window(app: &AppHandle) {
-    if let Some(w) = window(app, OVERLAY) {
+pub fn hide(app: &AppHandle) {
+    let state = app.state::<WindowState>();
+    if state.set_mode(Mode::Hidden) == Mode::App {
+        state.save();
+    }
+    if let Some(w) = window(app) {
         let _ = w.hide();
     }
 }
 
-pub fn overlay_visible(app: &AppHandle) -> bool {
-    window(app, OVERLAY)
+pub fn window_visible(app: &AppHandle) -> bool {
+    window(app)
         .and_then(|w| w.is_visible().ok())
         .unwrap_or(false)
 }
 
-/// Called by the overlay page once the new screenshot has loaded, so the old
-/// one never flashes on screen.
+/// True while the window shows a capture.
+pub fn showing_capture(app: &AppHandle) -> bool {
+    app.state::<WindowState>().mode() == Mode::Capture && window_visible(app)
+}
+
+/// Opens the app on `screen`, or where the page sees fit. The page asks for
+/// the request with `take_open_request`, as it may not have loaded yet.
+pub fn open_app(app: &AppHandle, screen: Option<&str>) {
+    if let Ok(mut open) = app.state::<WindowState>().open.lock() {
+        *open = Some(OpenRequest {
+            screen: screen.map(str::to_string),
+        });
+    }
+    let _ = app.emit_to(MAIN, "app:open", ());
+    show_app_window(app);
+}
+
+/// Keeps the app window's size as you resize it.
+pub fn resized(window: &Window, size: PhysicalSize<u32>) {
+    let state = window.state::<WindowState>();
+    if state.mode() != Mode::App
+        || window.is_fullscreen().unwrap_or(true)
+        || window.is_maximized().unwrap_or(true)
+        || window.is_minimized().unwrap_or(true)
+    {
+        return;
+    }
+    let Ok(scale) = window.scale_factor() else { return };
+    let logical = size.to_logical::<f64>(scale);
+    if logical.width < MIN_APP.width || logical.height < MIN_APP.height {
+        return;
+    }
+    if let Ok(mut s) = state.size.lock() {
+        *s = Some(Size {
+            width: logical.width,
+            height: logical.height,
+        });
+    }
+}
+
+/// The window was closed from its title bar: end live view and tell the
+/// page, which closes the open chat.
+pub fn window_closed(app: &AppHandle) {
+    hide(app);
+    #[cfg(target_os = "linux")]
+    crate::live::stop(app);
+    app.state::<CaptureState>().settle_reveal();
+    let _ = app.emit_to(MAIN, "window:closed", ());
+}
+
+/// Called by the page once the new screenshot has loaded, so the old one
+/// never flashes on screen.
 #[tauri::command]
 pub fn show_overlay(app: AppHandle) {
     app.state::<CaptureState>().settle_reveal();
-    show_overlay_window(&app);
+    show_capture_window(&app);
 }
 
 #[tauri::command]
-pub fn hide_overlay(app: AppHandle) {
+pub fn show_app(app: AppHandle) {
     app.state::<CaptureState>().settle_reveal();
-    hide_overlay_window(&app);
+    show_app_window(&app);
 }
 
 #[tauri::command]
-pub fn open_settings(app: AppHandle) {
-    show_settings(&app);
+pub fn hide_window(app: AppHandle) {
+    app.state::<CaptureState>().settle_reveal();
+    hide(&app);
+}
+
+#[tauri::command]
+pub fn take_open_request(state: tauri::State<'_, WindowState>) -> Option<OpenRequest> {
+    state.open.lock().ok()?.take()
 }

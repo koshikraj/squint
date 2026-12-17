@@ -18,18 +18,15 @@ import {
   installShortcut,
   requestCapturePermission,
   shortcutState,
-  watchCaptureErrors,
   type CapturePermission,
   type ShortcutState,
 } from "../lib/system";
-import { Squint } from "../mascot/Squint";
 import { ChevronIcon, RefreshIcon } from "../ui/icons";
 import { readOptions } from "./agentOptions";
 import { formatCommandLine, parseCommandLine } from "./commandLine";
 import {
   removeAgent,
   useSettings,
-  useTheme,
   type Settings as SettingsShape,
   type Theme,
 } from "./settings";
@@ -49,9 +46,26 @@ const THEMES: { value: Theme; label: string }[] = [
 
 const isPreset = (id: string) => PRESET_AGENTS.some((p) => p.id === id);
 
-export function Settings() {
+export type SettingsTab = "agents" | "shortcut" | "capture" | "appearance";
+
+const TABS: { id: SettingsTab; label: string }[] = [
+  { id: "agents", label: "Agents" },
+  { id: "shortcut", label: "Shortcut" },
+  { id: "capture", label: "Screen capture" },
+  { id: "appearance", label: "Appearance" },
+];
+
+/** A capture that failed. `at` tells two failures with the same message apart. */
+export type CaptureError = { message: string; at: number };
+
+type Props = {
+  tab: SettingsTab;
+  onTab: (tab: SettingsTab) => void;
+  captureError: CaptureError | null;
+};
+
+export function Settings({ tab, onTab, captureError }: Props) {
   const [settings, update] = useSettings();
-  useTheme(settings.theme);
 
   const setAgents = (agents: AgentConfig[]) => update({ ...settings, agents });
 
@@ -74,62 +88,83 @@ export function Settings() {
 
   return (
     <main className="settings">
-      <header className="settings-head">
-        <Squint size={52} label="Squint" />
-        <div>
-          <h1>Squint</h1>
-          <p>Ask your local agents about anything on your screen.</p>
-        </div>
-      </header>
+      <h1 className="settings-title">Settings</h1>
+      <div className="segmented settings-tabs" role="tablist" aria-label="Settings">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={`settings-tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls="settings-panel"
+            onClick={() => onTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
-      <CaptureSection />
+      <section
+        className="settings-section"
+        role="tabpanel"
+        id="settings-panel"
+        aria-labelledby={`settings-tab-${tab}`}
+      >
+        {tab === "agents" && (
+          <>
+            <p className="settings-note">
+              The default agent answers when you capture, and you can switch agents from the chat.
+              Open an agent to change its model and other options.
+            </p>
+            <ul className="agent-list">
+              {settings.agents.map((agent) => (
+                <AgentRow
+                  key={agent.id}
+                  agent={agent}
+                  isDefault={agent.id === settings.defaultAgentId}
+                  open={openId === agent.id}
+                  onToggle={() => setOpenId((id) => (id === agent.id ? null : agent.id))}
+                  onMakeDefault={() => update((s) => ({ ...s, defaultAgentId: agent.id }))}
+                  onChange={changeAgent}
+                  catalog={settings.catalogs[agent.id]}
+                  onCatalog={(c) => setCatalog(agent.id, c)}
+                  onRemove={
+                    isPreset(agent.id)
+                      ? undefined
+                      : () => update((s) => removeAgent(s, agent.id))
+                  }
+                />
+              ))}
+            </ul>
+            <AddAgent settings={settings} onAdd={(a) => setAgents([...settings.agents, a])} />
+          </>
+        )}
 
-      <section className="settings-section" aria-labelledby="agents-title">
-        <h2 id="agents-title">Agents</h2>
-        <p className="settings-note">
-          The default agent answers when you capture, and you can switch agents from the chat. Open
-          an agent to change its model and other options.
-        </p>
-        <ul className="agent-list">
-          {settings.agents.map((agent) => (
-            <AgentRow
-              key={agent.id}
-              agent={agent}
-              isDefault={agent.id === settings.defaultAgentId}
-              open={openId === agent.id}
-              onToggle={() => setOpenId((id) => (id === agent.id ? null : agent.id))}
-              onMakeDefault={() => update((s) => ({ ...s, defaultAgentId: agent.id }))}
-              onChange={changeAgent}
-              catalog={settings.catalogs[agent.id]}
-              onCatalog={(c) => setCatalog(agent.id, c)}
-              onRemove={
-                isPreset(agent.id)
-                  ? undefined
-                  : () => update((s) => removeAgent(s, agent.id))
-              }
-            />
-          ))}
-        </ul>
-        <AddAgent settings={settings} onAdd={(a) => setAgents([...settings.agents, a])} />
-      </section>
+        {tab === "shortcut" && <ShortcutSection />}
 
-      <ShortcutSection />
+        {tab === "capture" && <CaptureSection failure={captureError} />}
 
-      <section className="settings-section" aria-labelledby="theme-title">
-        <h2 id="theme-title">Appearance</h2>
-        <div className="segmented" role="radiogroup" aria-labelledby="theme-title">
-          {THEMES.map((t) => (
-            <button
-              key={t.value}
-              type="button"
-              role="radio"
-              aria-checked={settings.theme === t.value}
-              onClick={() => update({ ...settings, theme: t.value })}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        {tab === "appearance" && (
+          <>
+            <p className="settings-note" id="theme-title">
+              Squint follows your desktop's light or dark style unless you pick one here.
+            </p>
+            <div className="segmented" role="radiogroup" aria-labelledby="theme-title">
+              {THEMES.map((t) => (
+                <button
+                  key={t.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.theme === t.value}
+                  onClick={() => update({ ...settings, theme: t.value })}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
       </section>
     </main>
   );
@@ -587,8 +622,7 @@ function ShortcutSection() {
   };
 
   return (
-    <section className="settings-section" aria-labelledby="shortcut-title">
-      <h2 id="shortcut-title">Shortcut</h2>
+    <>
       <p className="settings-note">
         {state?.binding
           ? `Squint captures when you press ${current?.label ?? state.binding}.`
@@ -619,11 +653,11 @@ function ShortcutSection() {
         </div>
       )}
       {message && <p className="settings-message">{message}</p>}
-    </section>
+    </>
   );
 }
 
-function CaptureSection() {
+function CaptureSection({ failure }: { failure: CaptureError | null }) {
   const [permission, setPermission] = useState<CapturePermission | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -635,11 +669,14 @@ function CaptureSection() {
 
   useEffect(() => {
     void refresh();
-    return watchCaptureErrors((message) => {
-      setError(message);
-      void refresh();
-    });
   }, []);
+
+  // A capture that just failed: say why, and check the permission again.
+  useEffect(() => {
+    if (!failure) return;
+    setError(failure.message);
+    void refresh();
+  }, [failure]);
 
   const allow = async () => {
     setAsking(true);
@@ -658,8 +695,7 @@ function CaptureSection() {
     permission?.appId && permission.appId !== "dev.squint.app" ? permission.appId : null;
 
   return (
-    <section className="settings-section" aria-labelledby="capture-title">
-      <h2 id="capture-title">Screen capture</h2>
+    <>
       {error && (
         <p className="settings-banner" role="alert">
           {error}
@@ -693,6 +729,6 @@ function CaptureSection() {
           app. Start Squint from its own launcher to give it its own permission.
         </p>
       )}
-    </section>
+    </>
   );
 }

@@ -13,27 +13,17 @@
     "enableGTKAppId": true,
     "windows": [
       {
-        "label": "overlay",
+        "label": "main",
         "title": "Squint",
-        "width": 440,
+        "width": 1040,
         "height": 680,
-        "visible": false,
-        "decorations": true,
-        "resizable": true,
-        "fullscreen": true,
-        "skipTaskbar": true,
-        "alwaysOnTop": true,
-        "focus": true
-      },
-      {
-        "label": "settings",
-        "title": "Squint settings",
-        "width": 760,
-        "height": 620,
         "minWidth": 560,
         "minHeight": 480,
         "visible": false,
-        "center": true
+        "decorations": true,
+        "resizable": true,
+        "center": true,
+        "focus": true
       }
     ],
     "security": {

@@ -59,7 +59,7 @@ Then open Squint from the app grid and follow First run below. If you ran `npm r
 
 ## First run
 
-The settings window opens on launch.
+Squint's window opens on launch. Until Squint is set up, it opens on Settings, at the step that's left.
 
 1. **Screen capture:** choose Allow screen capture, pick your screen in GNOME's Share screen dialog, and choose Share. GNOME only asks once. After that, each capture grabs a single frame through screen sharing, with no shutter sound or flash; GNOME's screen-sharing icon shows for a moment. If screen sharing isn't available, Squint falls back to GNOME's screenshot service, which plays its shutter sound.
 2. **Shortcut:** pick a shortcut (Super + Shift + S by default) and choose Set shortcut. It runs `squint --capture`.
@@ -67,7 +67,20 @@ The settings window opens on launch.
 
 Then press the shortcut anywhere, drag over something and ask.
 
-Settings is also in the chat: open the agent menu at the top of the chat and choose Settings, or use the tray menu.
+Settings is also in the chat: open the agent menu at the top of the chat and choose Settings. The tray menu has Open Squint and Settings too.
+
+## Squint's window
+
+Squint has one window. A capture fills the screen with the frozen screenshot and the chat floating beside your selection. The rest of the time it's an ordinary window you can move and resize, with a sidebar:
+
+- **New capture** starts a new chat, like the shortcut.
+- **All chats** lists your saved chats; **Today** and **Earlier** list the recent ones. Click one to switch to it.
+- **Settings** has tabs for Agents, Shortcut, Screen capture and Appearance.
+- The sidebar folds into a strip with its button at the top, and folds by itself when the window is narrow.
+
+The window opens at the size you last gave it. Closing it keeps Squint running in the tray, and closes the open chat, which stays saved.
+
+To move a floating chat into the window, press the expand button in its header. Its agent keeps running, and the chat stays open while you look at other chats or Settings. Esc closes a floating chat and goes back to where you were: the window, if it was open, or nothing.
 
 ## Agent options
 
@@ -84,21 +97,22 @@ One chat can cover several parts of the screen. While a chat is open, press the 
 
 - Snaps wait above the message box and go with your next message. Remove one with its ×.
 - Dragging again on the same screen replaces a snap you haven't sent yet, so you can fix a selection.
-- Esc while adding goes back to the chat. Close the chat to start a new one.
+- Esc while adding goes back to the chat. A snap added from the window goes back to the window.
+- The shortcut adds to the chat on screen. To start a new chat instead, close the chat or use New capture.
 - Taking a snap stops **Watch**.
 
 ## Watch live
 
-Press **Watch** in the chat to let the agent see the region as it is now, not just the frozen screenshot. The overlay turns into a normal chat window with a title bar, which you can move aside and resize while you keep using the app underneath.
+Press **Watch** in the chat to let the agent see the region as it is now, not just the frozen screenshot. The chat moves into Squint's window, which you can move aside and resize while you keep using the app underneath. Make it narrow and the sidebar folds away.
 
 - Each message you send carries a fresh picture of the region.
 - The agent also gets a `look` tool (Squint's own MCP server, `squint --mcp-look`), so it can check the region again after it changes something.
 - Squint keeps screen sharing on while watching, so GNOME's screen-sharing icon stays visible. Frames are saved only when the region changes, at most 4 a second.
-- Press **Watching** to stop, or close the chat window.
+- Press **Watching** to stop, or close Squint's window.
 
 ## Saved chats
 
-Squint keeps every chat once you've sent something. To see them, open Settings and choose **Chats**; click one to read it. Saved chats are read-only for now.
+Squint keeps every chat once you've sent something. They're in the sidebar and under **All chats**; click one to read it. Saved chats are read-only for now.
 
 - Each chat has its own folder in `~/.local/share/dev.squint.app/chats/`, holding `chat.json` (the messages, the agent and its session id) and a copy of each snap you sent. Nothing leaves your machine; delete a folder to forget that chat.
 - The agent runs in the chat's folder, so it can open the snaps there.
@@ -108,8 +122,11 @@ Squint keeps every chat once you've sent something. To see them, open Settings a
 
 `npm run dev` also serves the UI with a pretend agent and a sample screenshot, which is handy for design work:
 
-- Overlay and chat: <http://localhost:1420/#overlay>
+- The app window: <http://localhost:1420/>. New capture opens the sample screenshot.
+- A capture: <http://localhost:1420/#overlay>
 - Settings: <http://localhost:1420/#settings>
+
+Reload the page after changing the address; changing only the part after `#` doesn't reload it.
 
 ## Checks
 
@@ -158,11 +175,13 @@ The workflow stops if the tag doesn't match the version in those three files.
 | `look` tool | `src-tauri/src/mcp.rs` | MCP server agents start to see the live region |
 | Agent processes | `src-tauri/src/agent.rs` | Starts agents in their own process group and streams their stdio to the UI |
 | Shortcut | `src-tauri/src/shortcut.rs` | Adds the GNOME custom shortcut |
+| Window | `src-tauri/src/windows.rs` | Squint's one window: the fullscreen capture or the app, and its size |
 | ACP client | `src/agents/acpDriver.ts` | Speaks ACP to the agent: sessions, prompts with images, tool calls, permissions |
 | Chat state | `src/agents/useAgentChat.ts` | Turns agent updates into the chat transcript |
-| Overlay | `src/overlay/` | Frozen screenshot, drag to select, bubble placement |
+| Main page | `src/app/` | Switches between capture and app, keeps the open chat running, sidebar and screens |
+| Capture | `src/overlay/` | Frozen screenshot, drag to select, bubble placement |
 | Chat UI | `src/chat/` | Bubble, messages, tool chips, permission card, composer |
-| Saved chats | `src-tauri/src/chats.rs`, `src/chats/`, `src/home/` | Chat folders on disk, saving as you go, the chat list |
+| Saved chats | `src-tauri/src/chats.rs`, `src/chats/`, `src/home/` | Chat folders on disk, the open chat, saving as you go, the chat list |
 | Settings | `src/settings/` | Agents, shortcut, theme, capture permission |
 
 ## License

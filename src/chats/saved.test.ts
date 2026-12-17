@@ -5,6 +5,7 @@ import {
   fromSavedItems,
   groupByDay,
   snapNames,
+  startedLabel,
   toSavedItems,
   whenLabel,
   type ChatSummary,
@@ -106,5 +107,24 @@ describe("grouping chats", () => {
 
   it("says Yesterday for yesterday", () => {
     expect(whenLabel(new Date(2026, 11, 15, 8, 0).getTime(), now)).toBe("Yesterday");
+  });
+});
+
+describe("startedLabel", () => {
+  const now = new Date(2026, 11, 16, 15, 0);
+  const time = (d: Date) => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
+  it("says today or yesterday with the time", () => {
+    const today = new Date(2026, 11, 16, 14, 14);
+    const yesterday = new Date(2026, 11, 15, 9, 5);
+    expect(startedLabel(today.getTime(), now)).toBe(`Started today at ${time(today)}`);
+    expect(startedLabel(yesterday.getTime(), now)).toBe(`Started yesterday at ${time(yesterday)}`);
+  });
+
+  it("gives the date for older chats", () => {
+    const old = new Date(2026, 10, 2, 9, 5);
+    expect(startedLabel(old.getTime(), now)).toBe(
+      `Started ${old.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`,
+    );
   });
 });

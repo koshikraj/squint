@@ -16,13 +16,13 @@ use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager, RunEvent};
 
-use crate::{agent::Agents, capture::CaptureState};
+use crate::{agent::Agents, capture::CaptureState, windows::WindowState};
 
 #[cfg(target_os = "linux")]
 pub use mcp::serve_look;
 
-/// Takes a screenshot and opens the overlay on it. The overlay window shows
-/// itself once the screenshot has loaded (see `windows::show_overlay`).
+/// Takes a screenshot and shows the capture on it. The window shows itself
+/// once the screenshot has loaded (see `windows::show_overlay`).
 pub fn start_capture(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -35,11 +35,11 @@ pub fn start_capture(app: &AppHandle) {
             *busy = true;
         }
 
-        // A new capture replaces any live view, and the overlay must be gone
-        // before the screenshot is taken.
+        // A new capture replaces any live view, and Squint's window must be
+        // gone before the screenshot is taken.
         live::stop(&app);
-        if windows::overlay_visible(&app) {
-            windows::hide_overlay_window(&app);
+        if windows::window_visible(&app) {
+            windows::hide(&app);
             tokio::time::sleep(Duration::from_millis(180)).await;
         }
 
@@ -50,24 +50,24 @@ pub fn start_capture(app: &AppHandle) {
                 }
                 state.expect_reveal(&c.id);
                 let id = c.id.clone();
-                let _ = app.emit_to(windows::OVERLAY, "capture:ready", c);
-                // Fallback in case the overlay page never reports that it loaded.
-                // It stands down once the overlay was shown or dismissed, or a
-                // newer capture took over.
+                let _ = app.emit_to(windows::MAIN, "capture:ready", c);
+                // Fallback in case the page never reports that the screenshot
+                // loaded. It stands down once the capture was shown or closed,
+                // or a newer capture took over.
                 let late = app.clone();
                 tauri::async_runtime::spawn(async move {
                     tokio::time::sleep(Duration::from_millis(1500)).await;
                     if late.state::<CaptureState>().take_reveal(&id) {
-                        eprintln!("squint: the overlay didn't report its screenshot loading; showing it anyway");
-                        windows::show_overlay_window(&late);
+                        eprintln!("squint: the page didn't report its screenshot loading; showing it anyway");
+                        windows::show_capture_window(&late);
                     }
                 });
             }
             Err(message) => {
                 eprintln!("squint: capture failed: {message}");
                 // Settings is where the person can fix it (usually by allowing capture).
-                let _ = app.emit_to(windows::SETTINGS, "capture:error", message);
-                windows::show_settings(&app);
+                let _ = app.emit_to(windows::MAIN, "capture:error", message);
+                windows::open_app(&app, Some("settings"));
             }
         }
 
@@ -84,12 +84,12 @@ fn take_snap(app: AppHandle) {
     start_capture(&app);
 }
 
-/// `--capture` captures; a plain launch or a second launch opens settings.
+/// `--capture` captures; a plain launch or a second launch opens the app.
 fn handle_args(app: &AppHandle, args: &[String], second_launch: bool) {
     if args.iter().any(|a| a == "--capture") {
         start_capture(app);
     } else if second_launch || !args.iter().any(|a| a == "--background") {
-        windows::show_settings(app);
+        windows::open_app(app, None);
     }
 }
 
@@ -108,6 +108,7 @@ pub fn run() {
         .manage(Agents::default())
         .manage(live::LiveState::default())
         .setup(|app| {
+            app.manage(WindowState::load(app.handle()));
             tray::create(app.handle())?;
             shortcut::refresh(app.handle());
             #[cfg(target_os = "linux")]
@@ -118,21 +119,20 @@ pub fn run() {
             handle_args(app.handle(), &args, false);
             Ok(())
         })
-        .on_window_event(|window, event| {
-            // Keep windows alive in the background; the tray quits the app.
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+        .on_window_event(|window, event| match event {
+            // Keep the window alive in the background; the tray quits the app.
+            tauri::WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
-                let _ = window.hide();
-                if window.label() == windows::OVERLAY {
-                    windows::overlay_dismissed(window.app_handle());
-                }
+                windows::window_closed(window.app_handle());
             }
+            tauri::WindowEvent::Resized(size) => windows::resized(window, *size),
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
-            windows::hide_overlay,
             windows::show_overlay,
-            windows::overlay_as_window,
-            windows::open_settings,
+            windows::show_app,
+            windows::hide_window,
+            windows::take_open_request,
             take_snap,
             capture::current_capture,
             capture::crop_capture,
@@ -161,6 +161,7 @@ pub fn run() {
     app.run(|app, event| {
         if let RunEvent::Exit = event {
             app.state::<Agents>().kill_all();
+            app.state::<WindowState>().save();
         }
     });
 }

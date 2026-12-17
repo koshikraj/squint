@@ -1,36 +1,25 @@
-:root[data-view="settings"] body {
-  background: var(--paper);
-}
-
 .settings {
-  max-width: 640px;
-  padding: var(--s8) var(--s8) 48px;
+  max-width: 680px;
+  padding: var(--s6) var(--s8) 48px;
 }
 
-/* Switches the window between saved chats and settings. */
-.window-nav {
-  max-width: 640px;
-  padding: var(--s6) var(--s8) 0;
-}
-
-.settings-head {
-  display: flex;
-  align-items: center;
-  gap: var(--s4);
-  margin-bottom: var(--s8);
-}
-
-.settings-head h1 {
-  margin: 0;
+.settings-title {
+  margin: 0 0 var(--s4);
   font-family: var(--font-display);
   font-size: 30px;
   line-height: 36px;
   font-weight: 600;
 }
 
-.settings-head p {
-  margin: 2px 0 0;
-  color: var(--ink-soft);
+.settings-tabs {
+  flex-wrap: wrap;
+  margin-bottom: var(--s5);
+}
+
+.segmented button[aria-selected="true"] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 2px 8px -2px rgb(36 31 69 / 25%);
 }
 
 .settings-section {

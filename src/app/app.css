@@ -1,0 +1,216 @@
+/* The app window: a sidebar and the screen it picks. */
+
+.app {
+  position: relative;
+  display: flex;
+  height: 100%;
+  background: var(--paper);
+}
+
+.app-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+/* Sidebar */
+
+.sidebar {
+  flex: none;
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: 14px var(--s3);
+  background: var(--mist);
+  border-right: var(--edge);
+}
+
+.sidebar[data-floating] {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 10;
+  box-shadow: var(--lift);
+  animation: sidebar-in 200ms var(--ease-out);
+}
+
+@keyframes sidebar-in {
+  from {
+    translate: -24px 0;
+    opacity: 0;
+  }
+}
+
+.app-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  background: var(--scrim);
+}
+
+.sidebar .icon-button:hover,
+.rail .icon-button:hover {
+  background: color-mix(in srgb, var(--mist), var(--ink) 8%);
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0 var(--s1) var(--s1);
+}
+
+.sidebar-brand span {
+  flex: 1;
+  font-family: var(--font-display);
+  font-size: 21px;
+  line-height: 26px;
+  font-weight: 600;
+}
+
+.sidebar-capture {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--pop);
+  color: #241f45;
+  font-weight: 600;
+  transition: scale 160ms var(--spring);
+}
+
+.sidebar-capture:hover {
+  scale: 1.02;
+}
+
+.sidebar-capture:active {
+  scale: 0.97;
+}
+
+.sidebar-link,
+.sidebar-chat {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-soft);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+
+.sidebar-link {
+  height: 38px;
+  flex: none;
+  font-weight: 500;
+}
+
+.sidebar-link:first-of-type {
+  margin-top: var(--s1);
+}
+
+.sidebar-link:hover,
+.sidebar-chat:hover {
+  background: color-mix(in srgb, var(--mist), var(--ink) 6%);
+}
+
+.sidebar-link[aria-current="page"],
+.sidebar-chat[aria-current="page"] {
+  background: var(--pop-tint);
+  font-weight: 600;
+}
+
+.sidebar-chats {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 calc(-1 * var(--s1));
+  padding: 0 var(--s1);
+}
+
+.sidebar-group h2 {
+  margin: var(--s3) 0 var(--s1);
+  padding: 0 10px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+.sidebar-group ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar-chat {
+  height: 36px;
+  font-size: 14px;
+}
+
+.sidebar-chat span {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The sidebar folded into a strip */
+
+.rail {
+  flex: none;
+  width: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  padding: 14px 0;
+  background: var(--mist);
+  border-right: var(--edge);
+}
+
+.rail .icon-button {
+  width: 36px;
+  height: 36px;
+}
+
+.rail .rail-capture {
+  background: var(--pop);
+  color: #241f45;
+}
+
+.rail .rail-capture:hover {
+  background: var(--pop);
+  scale: 1.06;
+}
+
+.rail .icon-button[aria-current="page"] {
+  background: var(--pop-tint);
+  color: var(--ink);
+}
+
+.rail-gap {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar[data-floating] {
+    animation: none;
+  }
+
+  .sidebar-capture,
+  .rail .rail-capture {
+    transition: none;
+  }
+}

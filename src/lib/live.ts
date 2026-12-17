@@ -25,11 +25,6 @@ export async function lookLive(fallback: Crop): Promise<LiveFrame> {
   return invoke<LiveFrame>("live_look");
 }
 
-/** Turns the fullscreen overlay into an ordinary, movable chat window. */
-export async function overlayAsWindow(): Promise<void> {
-  if (isTauri) await invoke("overlay_as_window");
-}
-
 export async function lookServer(): Promise<LookServer | null> {
   if (!isTauri) return null;
   return invoke<LookServer | null>("look_server");
@@ -46,6 +41,3 @@ function on<T>(event: string, handler: (payload: T) => void): Unlisten {
 /** Live view ended on its own, e.g. sharing was stopped from GNOME's menu. */
 export const onLiveStopped = (handler: (reason: string | null) => void) =>
   on<{ reason: string | null }>("live:stopped", (p) => handler(p.reason));
-
-/** The chat window was closed from its title bar. */
-export const onOverlayDismissed = (handler: () => void) => on<null>("overlay:dismissed", handler);

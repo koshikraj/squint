@@ -224,7 +224,7 @@ pub async fn live_start(
                 line = lines.next_line() => match line {
                     Ok(Some(line)) => {
                         if saved_frame(&line).is_some_and(|f| publish(&dir, Path::new(f))) {
-                            let _ = app2.emit_to(windows::OVERLAY, "live:frame", now_millis() as u64);
+                            let _ = app2.emit_to(windows::MAIN, "live:frame", now_millis() as u64);
                         }
                     }
                     _ => {
@@ -237,7 +237,7 @@ pub async fn live_start(
         drop(remote);
         stream.close().await;
         write_state(&dir, false);
-        let _ = app2.emit_to(windows::OVERLAY, "live:stopped", Stopped { reason });
+        let _ = app2.emit_to(windows::MAIN, "live:stopped", Stopped { reason });
     });
     Ok(())
 }
