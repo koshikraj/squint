@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Squint: ask your agent about anything on your screen</title>
+<meta name="description" content="Press a shortcut, drag over anything on your screen, and ask Claude Code, Codex or any ACP agent about it. Free and open source, for Linux.">
+<meta name="theme-color" content="#fbfaff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1631" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/fredoka-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/lexend-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+<script src="/main.js" defer></script>
+</head>
+<body>
+<header class="top wrap">
+  <a class="brand" href="#top"><svg class="mascot" width="34" height="34" viewBox="0 0 1024 1024" aria-hidden="true"><defs><clipPath id="m-head"><ellipse cx="512" cy="470" rx="232" ry="182"/></clipPath></defs><path class="m-body" d="M512 96c235 0 424 170 424 380S747 856 512 856c-58 0-113-10-163-29l-170 82c-24 11-48-13-37-37l62-136C147 676 88 580 88 476 88 266 277 96 512 96z"/><g clip-path="url(#m-head)"><rect x="260" y="270" width="504" height="400" fill="#fff"/><g class="m-pupil"><circle cx="548" cy="492" r="108" fill="#241F45"/><circle cx="590" cy="448" r="34" fill="#fff"/></g><path class="m-lid m-body" d="M250 -60H780V402C690 360 600 344 512 346 424 344 334 360 250 402z"/></g><path class="m-lid m-line" d="M284 388C356 356 434 342 512 344c78-2 156 12 228 44"/></svg><span>Squint</span></a>
+  <nav class="nav" aria-label="Sections">
+    <a class="tl" href="#how">How it works</a>
+    <a class="tl" href="#features">Features</a>
+    <a class="tl" href="#install">Install</a>
+    <a class="gh" href="https://github.com/koshikraj/squint"><svg class="ic" width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+  </nav>
+</header>
+
+<main id="top">
+  <section class="hero wrap">
+    <div>
+      <p class="eyebrow"><span class="dot"></span>Free and open source, for Linux</p>
+      <h1>Squint at <span class="it">it<span class="it-box" aria-hidden="true"></span></span>.<br>Ask your agent.</h1>
+      <p class="lede">Press a shortcut, drag over anything on your screen, and a chat opens right beside it. The coding agent you already use sees exactly what you picked, and can read, run and fix things on your machine.</p>
+      <div class="ctas">
+        <a class="btn btn-pop" id="dl" data-get="deb" href="https://github.com/koshikraj/squint/releases/download/v0.1.0/Squint_0.1.0_amd64.deb"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>Download for Linux</a>
+        <a class="btn btn-quiet" href="https://github.com/koshikraj/squint"><svg class="ic" width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>View on GitHub</a>
+      </div>
+      <p class="fine">Version <span data-version>0.1.0</span> · Ubuntu 24.04 and other GNOME desktops on Wayland · macOS is planned</p>
+    </div>
+    <div class="hero-eye" id="heroWrap" title="Hello"><svg class="mascot" id="heroEye" width="250" height="250" viewBox="0 0 1024 1024" aria-hidden="true"><defs><clipPath id="m-hero"><ellipse cx="512" cy="470" rx="232" ry="182"/></clipPath></defs><path class="m-body" d="M512 96c235 0 424 170 424 380S747 856 512 856c-58 0-113-10-163-29l-170 82c-24 11-48-13-37-37l62-136C147 676 88 580 88 476 88 266 277 96 512 96z"/><g clip-path="url(#m-hero)"><rect x="260" y="270" width="504" height="400" fill="#fff"/><g class="m-pupil"><circle cx="548" cy="492" r="108" fill="#241F45"/><circle cx="590" cy="448" r="34" fill="#fff"/></g><path class="m-lid m-body" d="M250 -60H780V402C690 360 600 344 512 346 424 344 334 360 250 402z"/></g><path class="m-lid m-line" d="M284 388C356 356 434 342 512 344c78-2 156 12 228 44"/></svg></div>
+  </section>
+
+  <section class="demo wrap" aria-label="Try Squint on a pretend screen">
+    <div class="stage" id="stage">
+      <div class="topbar" aria-hidden="true"><span class="act">Activities</span><span>Thu 21:40</span><span class="tray"><i></i><i></i><i></i></span></div>
+
+      <div class="win vscode" aria-hidden="true">
+        <div class="vs-title">
+          <span class="vs-menu"><span>File</span><span>Edit</span><span>Selection</span><span>View</span><span>Go</span><span>Run</span><span>Terminal</span><span>Help</span></span>
+          <span class="vs-cc"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>shop</span>
+          <span class="ctl"><i>–</i><i>□</i><i>×</i></span>
+        </div>
+        <div class="vs-body">
+          <div class="vs-act">
+            <span class="on"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l4 4v10H9z"/><path d="M15 3v4h4"/><path d="M6 7v14h9"/></svg></span>
+            <span><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></span>
+            <span><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-4 4-10.5 8.5"/></svg><b class="badge">1</b></span>
+            <span><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></span>
+            <span><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h6v10H4zM10 14h6v6h-6zM14 4h6v6h-6z"/></svg></span>
+            <span class="grow"></span>
+            <span><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>
+            <span><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></span>
+          </div>
+          <div class="explorer">
+            <div class="ex-h"><span>EXPLORER</span><span>···</span></div>
+            <div class="ex-row" style="--d:0"><span class="chev">▾</span><b>SHOP</b></div>
+            <div class="ex-row" style="--d:1"><span class="chev">▸</span>node_modules</div>
+            <div class="ex-row" style="--d:1"><span class="chev">▾</span>src</div>
+            <div class="ex-row" style="--d:2"><span class="ft ts">TS</span>cart.ts</div>
+            <div class="ex-row" style="--d:2"><span class="ft ts">TS</span>checkout.test.ts</div>
+            <div class="ex-row on mod" style="--d:2"><span class="ft ts">TS</span>checkout.ts<span class="m">M</span></div>
+            <div class="ex-row" style="--d:2"><span class="ft ts">TS</span>coupons.ts</div>
+            <div class="ex-row" style="--d:1"><span class="ft json">{}</span>package.json</div>
+            <div class="ex-row" style="--d:1"><span class="ft md">M↓</span>README.md</div>
+          </div>
+          <div class="vs-main">
+            <div class="vs-tabs"><span class="vs-tab on"><span class="ft ts">TS</span>checkout.ts<span class="x">×</span></span><span class="vs-tab"><span class="ft ts">TS</span>checkout.test.ts</span></div>
+            <div class="crumbs">src<span>›</span><span class="ft ts">TS</span>checkout.ts<span>›</span><span class="f">ƒ</span>applyCoupon</div>
+            <div class="vs-editor">
+              <div class="code">
+                <span class="row skip"><span class="ln">1</span><span class="sc">import</span> { <span class="sv">fetchCoupon</span> } <span class="sc">from</span> <span class="ss">"./coupons"</span>;</span>
+                <span class="row skip"><span class="ln">2</span><span class="sc">import</span> { <span class="sv">cartTotal</span> } <span class="sc">from</span> <span class="ss">"./cart"</span>;</span>
+                <span class="row skip"><span class="ln">3</span></span>
+                <div class="spot-code" data-spot="code">
+                  <span class="row"><span class="ln">4</span><span class="sm">/** Takes the coupon's discount off the cart total. */</span></span>
+                  <span class="row"><span class="ln">5</span><span class="sc">export</span> <span class="sk">async function</span> <span class="sf">applyCoupon</span>(<span class="sv">cart</span>, <span class="sv">code</span>) {</span>
+                  <span class="row"><span class="ln">6</span>  <span class="sk">const</span> <span class="sv">coupon</span> = <span class="sc">await</span> <span class="sf">fetchCoupon</span>(<span class="sv">code</span>);</span>
+                  <span class="row"><span class="ln">7</span>  <span class="sk">const</span> <span class="sv">total</span> = <span class="sf">cartTotal</span>(<span class="sv">cart</span>);</span>
+                  <span class="row cur git"><span class="ln">8</span>  <span class="sc">return</span> <span class="sv">total</span> - <span class="sv">total</span> * <span class="sv">coupon</span>.<span class="sv">percent</span>;</span>
+                  <span class="row"><span class="ln">9</span>}</span>
+                </div>
+                <span class="row skip"><span class="ln">10</span></span>
+                <span class="row skip"><span class="ln">11</span><span class="sc">export</span> <span class="sk">function</span> <span class="sf">couponLabel</span>(<span class="sv">coupon</span>) {</span>
+                <span class="row skip"><span class="ln">12</span>  <span class="sc">return</span> <span class="ss">`${</span><span class="sv">coupon</span>.<span class="sv">percent</span><span class="ss">}% off`</span>;</span>
+                <span class="row skip"><span class="ln">13</span>}</span>
+              </div>
+              <div class="minimap"><i style="--w:70%;--c:var(--syn-ctl)"></i><i style="--w:60%;--c:var(--syn-ctl)"></i><i style="--w:0%;--c:var(--vs-ink)"></i><i style="--w:94%;--c:var(--syn-com)"></i><i style="--w:80%;--c:var(--syn-key)"></i><i style="--w:72%;--c:var(--syn-var)"></i><i style="--w:54%;--c:var(--syn-var)"></i><i style="--w:72%;--c:var(--syn-ctl)"></i><i style="--w:6%;--c:var(--vs-ink)"></i><i style="--w:0%;--c:var(--vs-ink)"></i><i style="--w:66%;--c:var(--syn-key)"></i><i style="--w:58%;--c:var(--syn-str)"></i><i style="--w:6%;--c:var(--vs-ink)"></i></div>
+            </div>
+            <div class="vs-panel">
+              <div class="p-tabs"><span class="wide">PROBLEMS<span class="cnt">1</span></span><span class="wide">OUTPUT</span><span class="wide">DEBUG CONSOLE</span><span class="on">TERMINAL</span><span class="wide">PORTS</span><span class="end">bash  +</span></div>
+              <div class="term">
+                <div class="l"><span class="t-prompt">you@ubuntu</span>:<span class="t-path">~/shop</span>$ npm test</div>
+                <div class="spot-test" data-spot="test">
+                  <div class="l"><span class="t-fail">FAIL</span> src/checkout.test.ts</div>
+                  <div class="l t-red t-b">  ● applyCoupon › takes 10% off the total</div>
+                  <div class="l">    expect(received).toBe(expected)</div>
+                  <div class="l">    Expected: <span class="t-green">90</span></div>
+                  <div class="l">    Received: <span class="t-red">-900</span></div>
+                </div>
+                <div class="l"><span class="t-b">Tests:</span>  <span class="t-red t-b">1 failed</span>, <span class="t-green t-b">23 passed</span>, 24 total</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="vs-status"><span class="remote">⋈</span><span><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10"/><path d="M18 9c0 5-4 4-10.5 8.5"/></svg>main*</span><span>⊗ 1  ⚠ 0</span><span class="end"><span class="wide">Ln 8, Col 41</span><span class="wide">Spaces: 2</span><span class="wide">UTF-8</span><span>TypeScript</span></span></div>
+      </div>
+
+      <div class="win xwin">
+        <div class="ff-bar" aria-hidden="true"><span class="ff-nav"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6l-6 6 6 6"/></svg><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6l6 6-6 6"/></svg><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 11A7.5 7.5 0 1017.3 16.3"/><path d="M20 4.5V11h-6.5"/></svg></span><span class="ff-url"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 018 0V11"/></svg><span class="host">x.com</span>/OpenAI/status/2124980590717911527</span><span class="ctl"><i>–</i><i>□</i><i>×</i></span></div>
+        <div class="x-page" data-spot="tweet">
+          <div class="x-embed" id="xEmbed"></div>
+          <div class="x-fallback" id="xFallback" aria-hidden="true">
+            <b>OpenAI on X</b>
+            <span>The Shirudo launch post, Nov 23, 2026</span>
+            <span class="x-wait" id="xWait">Loading the post from X…</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="win chartwin" aria-hidden="true">
+        <div class="ff-bar"><span class="ff-nav"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m6-6l-6 6 6 6"/></svg><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6l6 6-6 6"/></svg><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 11A7.5 7.5 0 1017.3 16.3"/><path d="M20 4.5V11h-6.5"/></svg></span><span class="ff-url"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 018 0V11"/></svg><span class="host">analytics.example.com</span>/weekly</span><span class="ctl"><i>–</i><i>□</i><i>×</i></span></div>
+        <div class="sheet" data-spot="chart">
+          <b>Weekly signups</b>
+          <small>Dec 7 to Dec 13</small>
+          <div class="bars"><span style="--h:62%"></span><span style="--h:70%"></span><span style="--h:74%"></span><span style="--h:26%"></span><span style="--h:72%"></span><span style="--h:55%"></span><span style="--h:50%"></span></div>
+          <div class="days"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+        </div>
+      </div>
+
+      <div class="shade"></div>
+      <div class="sel" id="sel"><span class="sel-size" id="selSize"></span></div>
+      <div class="hint off" id="hint" aria-live="polite"><span id="hintText">Drag to select</span></div>
+
+      <div class="bubble" id="bubble" role="dialog" aria-label="Chat with Claude Code, a demo">
+        <div class="b-head">
+          <span class="agent"><svg class="mascot" id="bubbleEye" width="26" height="26" viewBox="0 0 1024 1024" aria-hidden="true"><defs><clipPath id="m-bubble"><ellipse cx="512" cy="470" rx="232" ry="182"/></clipPath></defs><path class="m-body" d="M512 96c235 0 424 170 424 380S747 856 512 856c-58 0-113-10-163-29l-170 82c-24 11-48-13-37-37l62-136C147 676 88 580 88 476 88 266 277 96 512 96z"/><g clip-path="url(#m-bubble)"><rect x="260" y="270" width="504" height="400" fill="#fff"/><g class="m-pupil"><circle cx="548" cy="492" r="108" fill="#241F45"/><circle cx="590" cy="448" r="34" fill="#fff"/></g><path class="m-lid m-body" d="M250 -60H780V402C690 360 600 344 512 346 424 344 334 360 250 402z"/></g><path class="m-lid m-line" d="M284 388C356 356 434 342 512 344c78-2 156 12 228 44"/></svg><span>Claude Code</span><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></span>
+          <span class="sp"></span>
+          <span class="ib hide-narrow" aria-hidden="true"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 015.5 7h2l1.6-2.2h5.8L16.5 7h2A1.5 1.5 0 0120 8.5v9a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 17.5z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+          <span class="watch" aria-hidden="true"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>Watch</span>
+          <button class="ib" id="closeBubble" type="button" aria-label="Close the chat"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5l11 11m0-11l-11 11"/></svg></button>
+        </div>
+        <div class="b-msgs" id="msgs" aria-live="polite"></div>
+        <form class="compose" id="compose">
+          <label class="vh" for="ask">Message</label>
+          <input id="ask" placeholder="Ask Claude Code about this" autocomplete="off">
+          <button class="send" id="send" type="submit" aria-label="Send" disabled><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0l-6 6m6-6l6 6"/></svg></button>
+        </form>
+      </div>
+      <div class="tail" id="tail" aria-hidden="true"><i></i><i></i><i></i></div>
+
+      <svg class="cursor" id="cursor" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.5l15 10.2-6.6 1.3 3.9 7-2.8 1.5-3.9-7.1L4 20z" fill="#fff" stroke="#16132a" stroke-width="1.5" stroke-linejoin="round"/></svg>
+    </div>
+    <p class="demo-note">A pretend screen with set answers. In Squint, your own agent answers. The post is <a href="https://x.com/OpenAI/status/2124980590717911527">a real one from OpenAI</a>, shown with X's embed.</p>
+  </section>
+
+  <section class="block wrap" id="how">
+    <p class="kicker">How it works</p>
+    <h2>Shortcut, drag, ask.</h2>
+    <ol class="steps">
+      <li>
+        <div class="art" aria-hidden="true"><div class="keys"><span class="cap">Super</span><span class="plus">+</span><span class="cap">Shift</span><span class="plus">+</span><span class="cap">S</span></div></div>
+        <h3><span class="n">1</span>Press the shortcut</h3>
+        <p>Your screen freezes, so nothing moves while you pick.</p>
+      </li>
+      <li>
+        <div class="art" aria-hidden="true"><div class="lines"><i style="width:84%"></i><i style="width:62%"></i><i style="width:74%"></i><i style="width:48%"></i></div><span class="mini-sel"></span></div>
+        <h3><span class="n">2</span>Drag over it</h3>
+        <p>An error, a chart, a design, a log. Anything you can see.</p>
+      </li>
+      <li>
+        <div class="art" aria-hidden="true"><div class="mini-bubble"><div class="mb-head"><svg class="mascot" width="20" height="20" viewBox="0 0 1024 1024" aria-hidden="true"><defs><clipPath id="m-ask"><ellipse cx="512" cy="470" rx="232" ry="182"/></clipPath></defs><path class="m-body" d="M512 96c235 0 424 170 424 380S747 856 512 856c-58 0-113-10-163-29l-170 82c-24 11-48-13-37-37l62-136C147 676 88 580 88 476 88 266 277 96 512 96z"/><g clip-path="url(#m-ask)"><rect x="260" y="270" width="504" height="400" fill="#fff"/><g class="m-pupil"><circle cx="548" cy="492" r="108" fill="#241F45"/><circle cx="590" cy="448" r="34" fill="#fff"/></g><path class="m-lid m-body" d="M250 -60H780V402C690 360 600 344 512 346 424 344 334 360 250 402z"/></g><path class="m-lid m-line" d="M284 388C356 356 434 342 512 344c78-2 156 12 228 44"/></svg>Claude Code</div><i style="width:92%"></i><i style="width:68%"></i><div class="mb-compose"></div></div></div>
+        <h3><span class="n">3</span>Ask</h3>
+        <p>The chat opens beside your selection. Your agent gets the picture and can work on your machine, asking before it runs anything.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="block wrap" id="features">
+    <p class="kicker">Features</p>
+    <h2>It keeps looking, and it remembers.</h2>
+    <div class="bento">
+      <article class="card wide">
+        <div class="art watch-art" aria-hidden="true">
+          <span class="watching"><span class="pulse"></span>Watching</span>
+          <div class="frames"><div class="fr"><b class="red">FAIL</b><i></i><i></i></div><span class="to">→</span><div class="fr"><b class="dim">RUNS</b><i></i><i></i></div><span class="to">→</span><div class="fr"><b class="green">PASS</b><i></i><i></i></div></div>
+        </div>
+        <h3>Watch it live</h3>
+        <p>Press Watch and every message carries a fresh picture of the region. The agent also gets a <code>look</code> tool, so it can check the screen again after it changes something.</p>
+      </article>
+      <article class="card">
+        <div class="art snaps-art" aria-hidden="true"><div class="tray"><span class="thumb t-code"></span><span class="thumb t-chart"></span></div><span class="cam"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 015.5 7h2l1.6-2.2h5.8L16.5 7h2A1.5 1.5 0 0120 8.5v9a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 17.5z"/><circle cx="12" cy="13" r="3.5"/></svg></span></div>
+        <h3>Several snaps, one chat</h3>
+        <p>Add another part of the screen with the camera button. Snaps go with your next message.</p>
+      </article>
+      <article class="card">
+        <div class="art chats-art" aria-hidden="true">
+          <div class="cc"><b>Failing coupon test</b><small><svg class="logo" aria-hidden="true" height="24" style="flex:none;line-height:1" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path clip-rule="evenodd" d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z" fill="#D97757" fill-rule="evenodd"></path></svg>Claude Code · Today</small></div>
+          <div class="cc"><b>Signup dip on Thursday</b><small><svg class="logo" aria-hidden="true" height="24" style="flex:none;line-height:1" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="M19.503 0H4.496A4.496 4.496 0 000 4.496v15.007A4.496 4.496 0 004.496 24h15.007A4.496 4.496 0 0024 19.503V4.496A4.496 4.496 0 0019.503 0z" fill="#fff"></path><path d="M9.064 3.344a4.578 4.578 0 012.285-.312c1 .115 1.891.54 2.673 1.275.01.01.024.017.037.021a.09.09 0 00.043 0 4.55 4.55 0 013.046.275l.047.022.116.057a4.581 4.581 0 012.188 2.399c.209.51.313 1.041.315 1.595a4.24 4.24 0 01-.134 1.223.123.123 0 00.03.115c.594.607.988 1.33 1.183 2.17.289 1.425-.007 2.71-.887 3.854l-.136.166a4.548 4.548 0 01-2.201 1.388.123.123 0 00-.081.076c-.191.551-.383 1.023-.74 1.494-.9 1.187-2.222 1.846-3.711 1.838-1.187-.006-2.239-.44-3.157-1.302a.107.107 0 00-.105-.024c-.388.125-.78.143-1.204.138a4.441 4.441 0 01-1.945-.466 4.544 4.544 0 01-1.61-1.335c-.152-.202-.303-.392-.414-.617a5.81 5.81 0 01-.37-.961 4.582 4.582 0 01-.014-2.298.124.124 0 00.006-.056.085.085 0 00-.027-.048 4.467 4.467 0 01-1.034-1.651 3.896 3.896 0 01-.251-1.192 5.189 5.189 0 01.141-1.6c.337-1.112.982-1.985 1.933-2.618.212-.141.413-.251.601-.33.215-.089.43-.164.646-.227a.098.098 0 00.065-.066 4.51 4.51 0 01.829-1.615 4.535 4.535 0 011.837-1.388zm3.482 10.565a.637.637 0 000 1.272h3.636a.637.637 0 100-1.272h-3.636zM8.462 9.23a.637.637 0 00-1.106.631l1.272 2.224-1.266 2.136a.636.636 0 101.095.649l1.454-2.455a.636.636 0 00.005-.64L8.462 9.23z" fill="url(#lobe-icons-codex-_R_0_-1)"></path><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-codex-_R_0_-1" x1="12" x2="12" y1="3" y2="21"><stop stop-color="#B1A7FF"></stop><stop offset=".5" stop-color="#7A9DFF"></stop><stop offset="1" stop-color="#3941FF"></stop></linearGradient></defs></svg>Codex · Yesterday</small></div>
+        </div>
+        <h3>Chats that carry on</h3>
+        <p>Every chat is saved. Open one later and its agent picks up where it left off.</p>
+      </article>
+      <article class="card wide">
+        <div class="art local-art" aria-hidden="true">
+          <code class="path">~/.local/share/dev.squint.app/chats/</code>
+          <div class="perm"><b>Run npm test?</b><div class="perm-btns"><span class="pb ok">Allow once</span><span class="pb">Always allow</span><span class="pb">Deny</span></div></div>
+        </div>
+        <h3>Stays on your machine</h3>
+        <p>Squint has no account and no server. Chats are saved in a folder on your computer, and the agent asks before it runs anything.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="block wrap" id="agents">
+    <p class="kicker">Agents</p>
+    <h2>Bring the agent you already use.</h2>
+    <p class="sub">Squint speaks the Agent Client Protocol, so any ACP agent can answer. Pick each agent's model and effort in Settings, and switch agents right from the chat.</p>
+    <!-- Agent logos: LobeHub Icons, MIT License (see src/agents/logos/NOTICE.md). The logos are their owners' trademarks. -->
+    <ul class="logos">
+      <li><svg class="logo" aria-hidden="true" height="24" style="flex:none;line-height:1" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path clip-rule="evenodd" d="M20.998 10.949H24v3.102h-3v3.028h-1.487V20H18v-2.921h-1.487V20H15v-2.921H9V20H7.488v-2.921H6V20H4.487v-2.921H3V14.05H0V10.95h3V5h17.998v5.949zM6 10.949h1.488V8.102H6v2.847zm10.51 0H18V8.102h-1.49v2.847z" fill="#D97757" fill-rule="evenodd"></path></svg>Claude Code</li>
+      <li><svg class="logo" aria-hidden="true" height="24" style="flex:none;line-height:1" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="M19.503 0H4.496A4.496 4.496 0 000 4.496v15.007A4.496 4.496 0 004.496 24h15.007A4.496 4.496 0 0024 19.503V4.496A4.496 4.496 0 0019.503 0z" fill="#fff"></path><path d="M9.064 3.344a4.578 4.578 0 012.285-.312c1 .115 1.891.54 2.673 1.275.01.01.024.017.037.021a.09.09 0 00.043 0 4.55 4.55 0 013.046.275l.047.022.116.057a4.581 4.581 0 012.188 2.399c.209.51.313 1.041.315 1.595a4.24 4.24 0 01-.134 1.223.123.123 0 00.03.115c.594.607.988 1.33 1.183 2.17.289 1.425-.007 2.71-.887 3.854l-.136.166a4.548 4.548 0 01-2.201 1.388.123.123 0 00-.081.076c-.191.551-.383 1.023-.74 1.494-.9 1.187-2.222 1.846-3.711 1.838-1.187-.006-2.239-.44-3.157-1.302a.107.107 0 00-.105-.024c-.388.125-.78.143-1.204.138a4.441 4.441 0 01-1.945-.466 4.544 4.544 0 01-1.61-1.335c-.152-.202-.303-.392-.414-.617a5.81 5.81 0 01-.37-.961 4.582 4.582 0 01-.014-2.298.124.124 0 00.006-.056.085.085 0 00-.027-.048 4.467 4.467 0 01-1.034-1.651 3.896 3.896 0 01-.251-1.192 5.189 5.189 0 01.141-1.6c.337-1.112.982-1.985 1.933-2.618.212-.141.413-.251.601-.33.215-.089.43-.164.646-.227a.098.098 0 00.065-.066 4.51 4.51 0 01.829-1.615 4.535 4.535 0 011.837-1.388zm3.482 10.565a.637.637 0 000 1.272h3.636a.637.637 0 100-1.272h-3.636zM8.462 9.23a.637.637 0 00-1.106.631l1.272 2.224-1.266 2.136a.636.636 0 101.095.649l1.454-2.455a.636.636 0 00.005-.64L8.462 9.23z" fill="url(#lobe-icons-codex-_R_0_-2)"></path><defs><linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-codex-_R_0_-2" x1="12" x2="12" y1="3" y2="21"><stop stop-color="#B1A7FF"></stop><stop offset=".5" stop-color="#7A9DFF"></stop><stop offset="1" stop-color="#3941FF"></stop></linearGradient></defs></svg>Codex</li>
+      <li><svg class="logo" aria-hidden="true" height="24" style="flex:none;line-height:1" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><mask height="23" id="lobe-icons-antigravity-0-_R_0_-1" maskUnits="userSpaceOnUse" width="24" x="0" y="1"><path d="M21.751 22.607c1.34 1.005 3.35.335 1.508-1.508C17.73 15.74 18.904 1 12.037 1 5.17 1 6.342 15.74.815 21.1c-2.01 2.009.167 2.511 1.507 1.506 5.192-3.517 4.857-9.714 9.715-9.714 4.857 0 4.522 6.197 9.714 9.715z" fill="#fff"></path></mask><g mask="url(#lobe-icons-antigravity-0-_R_0_-1)"><g filter="url(#lobe-icons-antigravity-1-_R_0_-1)"><path d="M-1.018-3.992c-.408 3.591 2.686 6.89 6.91 7.37 4.225.48 7.98-2.043 8.387-5.633.408-3.59-2.686-6.89-6.91-7.37-4.225-.479-7.98 2.043-8.387 5.633z" fill="#FFE432"></path></g><g filter="url(#lobe-icons-antigravity-2-_R_0_-1)"><path d="M15.269 7.747c1.058 4.557 5.691 7.374 10.348 6.293 4.657-1.082 7.575-5.653 6.516-10.21-1.058-4.556-5.691-7.374-10.348-6.292-4.657 1.082-7.575 5.653-6.516 10.21z" fill="#FC413D"></path></g><g filter="url(#lobe-icons-antigravity-3-_R_0_-1)"><path d="M-12.443 10.804c1.338 4.703 7.36 7.11 13.453 5.378 6.092-1.733 9.947-6.95 8.61-11.652C8.282-.173 2.26-2.58-3.833-.848-9.925.884-13.78 6.1-12.443 10.804z" fill="#00B95C"></path></g><g filter="url(#lobe-icons-antigravity-4-_R_0_-1)"><path d="M-12.443 10.804c1.338 4.703 7.36 7.11 13.453 5.378 6.092-1.733 9.947-6.95 8.61-11.652C8.282-.173 2.26-2.58-3.833-.848-9.925.884-13.78 6.1-12.443 10.804z" fill="#00B95C"></path></g><g filter="url(#lobe-icons-antigravity-5-_R_0_-1)"><path d="M-7.608 14.703c3.352 3.424 9.126 3.208 12.896-.483 3.77-3.69 4.108-9.459.756-12.883C2.69-2.087-3.083-1.871-6.853 1.82c-3.77 3.69-4.108 9.458-.755 12.883z" fill="#00B95C"></path></g><g filter="url(#lobe-icons-antigravity-6-_R_0_-1)"><path d="M9.932 27.617c1.04 4.482 5.384 7.303 9.7 6.3 4.316-1.002 6.971-5.448 5.93-9.93-1.04-4.483-5.384-7.304-9.7-6.301-4.316 1.002-6.971 5.448-5.93 9.93z" fill="#3186FF"></path></g><g filter="url(#lobe-icons-antigravity-7-_R_0_-1)"><path d="M2.572-8.185C.392-3.329 2.778 2.472 7.9 4.771c5.122 2.3 11.042.227 13.222-4.63 2.18-4.855-.205-10.656-5.327-12.955-5.122-2.3-11.042-.227-13.222 4.63z" fill="#FBBC04"></path></g><g filter="url(#lobe-icons-antigravity-8-_R_0_-1)"><path d="M-3.267 38.686c-5.277-2.072 3.742-19.117 5.984-24.83 2.243-5.712 8.34-8.664 13.616-6.592 5.278 2.071 11.533 13.482 9.29 19.195-2.242 5.713-23.613 14.298-28.89 12.227z" fill="#3186FF"></path></g><g filter="url(#lobe-icons-antigravity-9-_R_0_-1)"><path d="M28.71 17.471c-1.413 1.649-5.1.808-8.236-1.878-3.135-2.687-4.531-6.201-3.118-7.85 1.412-1.649 5.1-.808 8.235 1.878s4.532 6.2 3.119 7.85z" fill="#749BFF"></path></g><g filter="url(#lobe-icons-antigravity-10-_R_0_-1)"><path d="M18.163 9.077c5.81 3.93 12.502 4.19 14.946.577 2.443-3.612-.287-9.727-6.098-13.658-5.81-3.931-12.502-4.19-14.946-.577-2.443 3.612.287 9.727 6.098 13.658z" fill="#FC413D"></path></g><g filter="url(#lobe-icons-antigravity-11-_R_0_-1)"><path d="M-.915 2.684c-1.44 3.473-.97 6.967 1.05 7.804 2.02.837 4.824-1.3 6.264-4.772 1.44-3.473.97-6.967-1.05-7.804-2.02-.837-4.824 1.3-6.264 4.772z" fill="#FFEE48"></path></g></g><defs><filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="17.587" id="lobe-icons-antigravity-1-_R_0_-1" width="19.838" x="-3.288" y="-11.917"><feFlood flood-opacity="0" result="BackgroundImageFix"></feFlood><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"></feBlend><feGaussianBlur result="effect1_foregroundBlur_977_115" stdDeviation="1.117"></feGaussianBlur></filter><filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="38.565" id="lobe-icons-antigravity-2-_R_0_-1" width="38.9" x="4.251" y="-13.493"><feFlood flood-opacity="0" result="BackgroundImageFix"></feFlood><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"></feBlend><feGaussianBlur result="effect1_foregroundBlur_977_115" stdDeviation="5.4"></feGaussianBlur></filter><filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="36.517" id="lobe-icons-antigravity-3-_R_0_-1" width="40.955" x="-21.889" y="-10.592"><feFlood flood-opacity="0" result="BackgroundImageFix"></feFlood><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"></feBlend><feGaussianBlur result="effect1_foregroundBlur_977_115" stdDeviation="4.591"></feGaussianBlur></filter><filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="36.517" id="lobe-icons-antigravity-4-_R_0_-1" width="40.955" x="-21.889" y="-10.592"><feFlood flood-opacity="0" result="BackgroundImageFix"></feFlood><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"></feBlend><feGaussianBlur result="effect1_foregroundBlur_977_115" stdDeviation="4.591"></feGaussianBlur></filter><filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="36.595" id="lobe-icons-antigravity-5-_R_0_-1" width="36.632" x="-19.099" y="-10.278"><feFlood flood-opacity="0" result="BackgroundImageFix"></feFlood><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"></feBlend><feGaussianBlur result="effect1_foregroundBlur_977_115" stdDeviation="4.591"></feGaussianBlur></filter><filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="34.087" id="lobe-icons-antigravity-6-_R_0_-1" width="33.533" x=".981" y="8.758"><feFlood flood-opacity="0" result="BackgroundImageFix"></feFlood><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"></feBlend><feGaussianBlur result="effect1_foregroundBlur_977_115" stdDeviation="4.363"></feGaussianBlur></filter><filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="35.276" id="lobe-icons-antigravity-7-_R_0_-1" width="35.978" x="-6.143" y="-21.659"><feFlood flood-opacity="0" result="BackgroundImageFix"></feFlood><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"></feBlend><feGaussianBlur result="effect1_foregroundBlur_977_115" stdDeviation="3.954"></feGaussianBlur></filter><filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="46.523" id="lobe-icons-antigravity-8-_R_0_-1" width="45.114" x="-11.96" y="-.46"><feFlood flood-opacity="0" result="BackgroundImageFix"></feFlood><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"></feBlend><feGaussianBlur result="effect1_foregroundBlur_977_115" stdDeviation="3.531"></feGaussianBlur></filter><filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="24.054" id="lobe-icons-antigravity-9-_R_0_-1" width="25.094" x="10.485" y=".58"><feFlood flood-opacity="0" result="BackgroundImageFix"></feFlood><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"></feBlend><feGaussianBlur result="effect1_foregroundBlur_977_115" stdDeviation="3.159"></feGaussianBlur></filter><filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="30.007" id="lobe-icons-antigravity-10-_R_0_-1" width="33.508" x="5.833" y="-12.467"><feFlood flood-opacity="0" result="BackgroundImageFix"></feFlood><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"></feBlend><feGaussianBlur result="effect1_foregroundBlur_977_115" stdDeviation="2.669"></feGaussianBlur></filter><filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="26.151" id="lobe-icons-antigravity-11-_R_0_-1" width="22.194" x="-8.355" y="-8.876"><feFlood flood-opacity="0" result="BackgroundImageFix"></feFlood><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"></feBlend><feGaussianBlur result="effect1_foregroundBlur_977_115" stdDeviation="3.303"></feGaussianBlur></filter></defs></svg>Antigravity</li>
+      <li><svg class="logo" aria-hidden="true" fill="currentColor" fill-rule="evenodd" height="24" style="flex:none;line-height:1" viewBox="0 0 24 24" width="24" xmlns="http://www.w3.org/2000/svg"><path d="M9.27 15.29l7.978-5.897c.391-.29.95-.177 1.137.272.98 2.369.542 5.215-1.41 7.169-1.951 1.954-4.667 2.382-7.149 1.406l-2.711 1.257c3.889 2.661 8.611 2.003 11.562-.953 2.341-2.344 3.066-5.539 2.388-8.42l.006.007c-.983-4.232.242-5.924 2.75-9.383.06-.082.12-.164.179-.248l-3.301 3.305v-.01L9.267 15.292M7.623 16.723c-2.792-2.67-2.31-6.801.071-9.184 1.761-1.763 4.647-2.483 7.166-1.425l2.705-1.25a7.808 7.808 0 00-1.829-1A8.975 8.975 0 005.984 5.83c-2.533 2.536-3.33 6.436-1.962 9.764 1.022 2.487-.653 4.246-2.34 6.022-.599.63-1.199 1.259-1.682 1.925l7.62-6.815"></path></svg>Grok</li>
+      <li><span class="more"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Any ACP agent</li>
+    </ul>
+  </section>
+
+  <section class="block wrap" id="install">
+    <div class="get">
+      <div class="get-main">
+        <p class="kicker">Install</p>
+        <h2>Get Squint</h2>
+        <p class="sub">Version <span data-version>0.1.0</span> for Linux. Free, open source and MIT licensed.</p>
+        <div class="dl-row">
+          <a class="btn btn-pop" data-get="deb" href="https://github.com/koshikraj/squint/releases/download/v0.1.0/Squint_0.1.0_amd64.deb"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>Download .deb</a>
+          <a class="btn btn-quiet" data-get="rpm" href="https://github.com/koshikraj/squint/releases/download/v0.1.0/Squint-0.1.0-1.x86_64.rpm"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>Download .rpm</a>
+        </div>
+        <p class="fine">The .deb is for Ubuntu and Debian, the .rpm for Fedora. Then install it:</p>
+        <div class="cmd"><code id="cmd">sudo apt install ./Squint_0.1.0_amd64.deb</code><button class="copy" id="copy" type="button"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6A1.5 1.5 0 0014 4.5H6A1.5 1.5 0 004.5 6v8A1.5 1.5 0 006 15.5h2.5"/></svg><span>Copy</span></button></div>
+      </div>
+      <div class="get-side">
+        <h3>First run</h3>
+        <ol class="first">
+          <li><span><b>Allow screen capture.</b> GNOME asks once.</span></li>
+          <li><span><b>Pick a shortcut.</b> Super + Shift + S is the default.</span></li>
+          <li><span><b>Choose your agent.</b> Claude Code answers unless you pick another.</span></li>
+        </ol>
+        <p class="needs">Needs GNOME on Wayland and an agent that's installed and signed in. macOS is planned.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot wrap">
+  <div class="foot-in">
+    <a class="brand" href="#top"><svg class="mascot" width="28" height="28" viewBox="0 0 1024 1024" aria-hidden="true"><defs><clipPath id="m-foot"><ellipse cx="512" cy="470" rx="232" ry="182"/></clipPath></defs><path class="m-body" d="M512 96c235 0 424 170 424 380S747 856 512 856c-58 0-113-10-163-29l-170 82c-24 11-48-13-37-37l62-136C147 676 88 580 88 476 88 266 277 96 512 96z"/><g clip-path="url(#m-foot)"><rect x="260" y="270" width="504" height="400" fill="#fff"/><g class="m-pupil"><circle cx="548" cy="492" r="108" fill="#241F45"/><circle cx="590" cy="448" r="34" fill="#fff"/></g><path class="m-lid m-body" d="M250 -60H780V402C690 360 600 344 512 346 424 344 334 360 250 402z"/></g><path class="m-lid m-line" d="M284 388C356 356 434 342 512 344c78-2 156 12 228 44"/></svg><span>Squint</span></a>
+    <p>Squint at it. Ask your agent.</p>
+    <nav aria-label="Links">
+      <a href="https://github.com/koshikraj/squint">GitHub</a>
+      <a href="https://github.com/koshikraj/squint/releases">Releases</a>
+      <a href="https://github.com/koshikraj/squint/blob/main/LICENSE">MIT License</a>
+    </nav>
+  </div>
+</footer>
+
+<template id="ic-file"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h6.5L18 8v12.5H7z"/><path d="M13.5 3.5V8H18"/></svg></template>
+<template id="ic-check"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></template>
+<template id="ic-search"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></template>
+<template id="ic-run"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg></template>
+</body>
+</html>
