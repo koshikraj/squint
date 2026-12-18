@@ -434,3 +434,22 @@
     setTimeout(() => { label.textContent = "Copy"; }, 1800);
   });
 })();
+
+/* The download buttons start on v0.1.0 and move to the newest release once GitHub answers. */
+(() => {
+  fetch("https://api.github.com/repos/koshikraj/squint/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((release) => {
+      if (!release || !Array.isArray(release.assets)) return;
+      const find = (ext) => release.assets.find((a) => a.name.endsWith(ext));
+      const deb = find(".deb"), rpm = find(".rpm");
+      if (deb) {
+        document.querySelectorAll('[data-get="deb"]').forEach((a) => { a.href = deb.browser_download_url; });
+        document.getElementById("cmd").textContent = `sudo apt install ./${deb.name}`;
+      }
+      if (rpm) document.querySelectorAll('[data-get="rpm"]').forEach((a) => { a.href = rpm.browser_download_url; });
+      const version = String(release.tag_name || "").replace(/^v/, "");
+      if (version) document.querySelectorAll("[data-version]").forEach((el) => { el.textContent = version; });
+    })
+    .catch(() => {});
+})();
