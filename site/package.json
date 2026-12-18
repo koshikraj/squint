@@ -1,8 +1,12 @@
 {
   "name": "squint",
   "private": true,
+  "type": "module",
   "description": "Squint's landing page: static files in public/, served by Cloudflare.",
   "scripts": {
-    "deploy": "npx -y cf@1.1.0 deploy ./public"
+    "deploy": "cf deploy ./public"
+  },
+  "devDependencies": {
+    "cf": "1.1.0"
   }
 }
