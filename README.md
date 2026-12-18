@@ -4,7 +4,7 @@ Squint at anything on your screen and ask your local agents about it.
 
 Press a hotkey, drag over part of the screen, and a chat bubble opens right next to it. The chat talks to the coding agent you already use, such as Claude Code or Codex, through the [Agent Client Protocol](https://agentclientprotocol.com). The agent gets the selected image and can read, run and edit things on your machine, asking first when it needs permission.
 
-Squint is early. It runs on Linux with GNOME on Wayland; macOS is planned. See [docs/PLAN.md](docs/PLAN.md) and [docs/DESIGN.md](docs/DESIGN.md).
+Squint is early. It runs on Linux with GNOME on Wayland; macOS is planned. See [docs/PLAN.md](docs/PLAN.md) and [docs/DESIGN.md](docs/DESIGN.md), or the website at <https://squint.it.com>.
 
 ## Requirements
 
@@ -169,6 +169,34 @@ cd src-tauri && cargo build --example grab_frame && systemd-run --user --scope -
 3. The Release workflow builds the `.deb` and `.rpm` on Ubuntu 22.04, so they also install on older systems, and attaches them to a draft release. Check it on GitHub and publish it.
 
 The workflow stops if the tag doesn't match the version in those three files.
+
+## Website
+
+The landing page is at <https://squint.it.com>. It's plain HTML, CSS and JavaScript in `site/public/`, with no build step. The fonts are bundled, so it makes no requests to Google.
+
+To preview it locally, serve the folder and open <http://localhost:4322/>:
+
+```bash
+python3 -m http.server 4322 --directory site/public
+```
+
+To deploy it to Cloudflare, install the site's tools once:
+
+```bash
+cd site && npm install
+```
+
+Deploy from the Cloudflare account that has the `squint.it.com` zone. If `cf` is signed in to another account, sign in to that one once as a named profile with `npx cf auth create squint`, then:
+
+```bash
+cd site && npm run deploy -- --profile squint
+```
+
+`site/cloudflare.config.ts` names the Worker `squint` and attaches `squint.it.com` and `www.squint.it.com` to it; `cf deploy ./public` (cf 1.1.0, a dev dependency of the site) uploads the files.
+
+- The download buttons ask GitHub for the newest release, so a new release needs no change to the site.
+- The post on the pretend screen is OpenAI's Shirudo launch post, shown with X's official embed. Where X's script can't load, a placeholder shows instead.
+- The `canonical` and `og:` addresses at the top of `site/public/index.html` point at `https://squint.it.com/`. Change them if the domain changes.
 
 ## How it fits together
 
