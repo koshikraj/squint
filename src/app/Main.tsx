@@ -4,11 +4,13 @@ import { chatTitle, startedLabel, type ChatSummary, type SavedChat } from "../ch
 import { useChatList } from "../chats/useChatList";
 import { useLiveChat } from "../chats/useLiveChat";
 import { cropCapture, cropDataUrl, startCapture, watchCaptures, type PixelRect } from "../lib/capture";
+import { pickedText } from "../lib/elements";
 import { isTauri } from "../lib/platform";
 import { capturePermission, shortcutState, watchCaptureErrors } from "../lib/system";
 import { hideWindow, onAppOpen, onWindowClosed, revealCapture, showApp } from "../lib/window";
 import { CaptureView, type BubbleProps, type Shot } from "../overlay/CaptureView";
 import type { Rect } from "../overlay/geometry";
+import type { Target } from "../overlay/useElementHover";
 import { ChatView } from "../home/ChatView";
 import type { CaptureError } from "../settings/Settings";
 import { useSettings, useTheme } from "../settings/settings";
@@ -153,13 +155,18 @@ export function Main() {
     setShot((s) => s && { ...s, selection: null, pixelRect: null, crop: null });
   };
 
-  const select = async (rect: Rect, pixels: PixelRect) => {
+  /** Snaps an area dragged over, or a thing picked by clicking it, with its text. */
+  const select = async (rect: Rect, pixels: PixelRect, picked?: Target) => {
     const now = latest.current;
     if (!now.shot) return;
     const gen = selectionGen.current;
     setShot((s) => s && { ...s, selection: rect, pixelRect: pixels, crop: null });
     try {
-      const crop = await cropCapture(now.shot.capture, pixels);
+      const [image, element] = await Promise.all([
+        cropCapture(now.shot.capture, pixels),
+        picked ? pickedText(picked.hit, picked.level) : undefined,
+      ]);
+      const crop = element ? { ...image, element } : image;
       if (gen !== selectionGen.current) return;
       // The first snap starts a chat in a folder of its own; later ones join it.
       await now.live.begin();
@@ -267,12 +274,20 @@ export function Main() {
     onStop: live.stop,
     onAnswer: live.answer,
     onClose: closeCapture,
-    snaps: live.snaps.map((s) => ({ id: s.id, src: cropDataUrl(s.crop) })),
+    snaps: live.snaps.map((s) => ({
+      id: s.id,
+      src: cropDataUrl(s.crop),
+      text: s.crop.element && {
+        label: `${s.crop.element.app} · ${s.crop.element.label}`,
+        text: s.crop.element.text,
+      },
+    })),
     onSnap: () => {
       intent.current = "add";
       void startCapture();
     },
     onRemoveSnap: live.removeSnap,
+    onDropSnapText: live.dropSnapText,
   };
 
   if (mode === "capture" && shot) {
@@ -282,7 +297,7 @@ export function Main() {
         adding={adding !== null}
         error={selectError}
         onSelectStart={startSelecting}
-        onSelect={(rect, pixels) => void select(rect, pixels)}
+        onSelect={(rect, pixels, picked) => void select(rect, pixels, picked)}
         onLoaded={() => void revealCapture()}
         bubble={{ ...bubble, onOpenInWindow: () => toApp({ name: "live" }) }}
       />
