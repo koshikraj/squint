@@ -16,7 +16,16 @@ export type ElementLevel = {
  * The thing under a point: `levels[0]` is the thing itself, each next level
  * what holds it, out to its window.
  */
-export type ElementHit = { id: number; app: string; levels: ElementLevel[] };
+export type ElementHit = {
+  id: number;
+  app: string;
+  levels: ElementLevel[];
+  /**
+   * The app shows nothing inside its window here, as Chrome and Electron apps
+   * do while accessibility is off for them.
+   */
+  bare?: boolean;
+};
 
 /** A picked thing's text, sent to the agent with its snap. */
 export type ElementText = { app: string; label: string; text: string };

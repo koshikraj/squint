@@ -246,7 +246,14 @@ function TargetOutline({ target, rect, view }: { target: Target; rect: Rect; vie
       <div className="overlay-target" style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }} />
       <div className="overlay-tag" style={{ left, top }}>
         <span className="overlay-tag-app">{target.hit.app}</span>
-        <span className="overlay-tag-name">{levelName(level)}</span>
+        {target.hit.bare ? (
+          <>
+            <span className="overlay-tag-name">Whole window</span>
+            <span className="overlay-tag-soft">drag to pick part of it</span>
+          </>
+        ) : (
+          <span className="overlay-tag-name">{levelName(level)}</span>
+        )}
       </div>
     </>
   );

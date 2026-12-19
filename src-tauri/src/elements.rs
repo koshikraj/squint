@@ -107,6 +107,9 @@ pub struct Hit {
     pub id: u64,
     pub app: String,
     pub levels: Vec<Level>,
+    /// The app shows nothing inside its window here. Chrome and Electron apps
+    /// do this while accessibility is off for them.
+    pub bare: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -219,7 +222,7 @@ impl Session {
             last.role = "window".into();
             last.label = win.title.clone();
         }
-        Some(Hit { id, app: win.app.clone(), levels })
+        Some(Hit { id, app: win.app.clone(), levels, bare: path.len() == 1 })
     }
 
     async fn frame_for(&mut self, win: &ShellWindow) -> Option<Frame> {
@@ -664,10 +667,17 @@ pub async fn element_at(
     let mut guard = state.0.lock().await;
     if guard.as_ref().is_none_or(|s| s.capture_id != capture_id) {
         *guard = None;
-        let session = tokio::time::timeout(START_TIMEOUT, Session::start(capture_id, None))
+        let started = tokio::time::timeout(START_TIMEOUT, Session::start(capture_id, None))
             .await
-            .map_err(|_| "Squint's GNOME Shell extension didn't answer in time".to_string())??;
-        *guard = Some(session);
+            .map_err(|_| "Squint's GNOME Shell extension didn't answer in time".to_string())
+            .and_then(|r| r);
+        match started {
+            Ok(session) => *guard = Some(session),
+            Err(e) => {
+                eprintln!("squint: click to snap is off for this capture: {e}");
+                return Err(e);
+            }
+        }
     }
     let Some(session) = guard.as_mut() else { return Ok(None) };
     let found = tokio::time::timeout(LOOKUP_TIMEOUT, session.element_at(x.round() as i32, y.round() as i32)).await;
