@@ -97,7 +97,7 @@
   padding-inline: var(--gutter);
 }
 
-.bubble[data-layout="window"] :is(.composer, .bubble-readonly, .snap-tray) {
+.bubble[data-layout="window"] :is(.composer, .bubble-readonly, .snap-tray, .snap-text-panel) {
   margin-inline: var(--gutter);
 }
 
@@ -591,6 +591,76 @@
   border-radius: 50%;
   background: var(--ink);
   color: var(--paper);
+}
+
+.snap-text-chip {
+  align-self: center;
+  min-width: 0;
+  animation: bubble-in 220ms var(--spring) both;
+}
+
+.snap-text-chip button {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  max-width: 200px;
+  height: 30px;
+  padding: 0 var(--s3) 0 var(--s1);
+  border: var(--edge);
+  border-radius: var(--r-pill);
+  background: var(--mist);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+}
+
+.snap-text-chip button[aria-expanded="true"] {
+  border-color: var(--pop);
+  background: var(--pop-tint);
+}
+
+.snap-text-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--pop);
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+.snap-text-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.snap-text-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin: 0 var(--s3) var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-soft);
+  background: var(--mist);
+  animation: bubble-in 220ms var(--spring) both;
+}
+
+.snap-text-panel pre {
+  align-self: stretch;
+  max-height: 140px;
+  margin: 0;
+  overflow: auto;
+  font-family: var(--font-code);
+  font-size: var(--text-code);
+  line-height: var(--leading-code);
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .msg-snaps {

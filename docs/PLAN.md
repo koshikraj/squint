@@ -53,6 +53,8 @@ hotkey (GNOME custom shortcut → `squint --capture`)
 
 - [x] Live view: Watch turns the overlay into a chat window and streams the region; each message carries a fresh frame ([#2](https://github.com/koshikraj/squint/issues/2))
 - [x] Squint's own MCP server passed to the agent, starting with `look` (the region as it is now)
+- [x] Click to snap on the frozen screen: a GNOME Shell extension reports windows, AT-SPI finds the thing, and its text goes with the snap ([#17](https://github.com/koshikraj/squint/issues/17))
+- [ ] Point at things on the live screen, with the chat floating over your apps ([#17](https://github.com/koshikraj/squint/issues/17))
 - [ ] Record a clip of the region and send key frames ([#3](https://github.com/koshikraj/squint/issues/3))
 - [ ] More MCP tools: `annotate`, `highlight_region`, `show_image`
 - [ ] Agent annotations render as an editable layer over the selection, with undo

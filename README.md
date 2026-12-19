@@ -2,7 +2,7 @@
 
 Squint at anything on your screen and ask your local agents about it.
 
-Press a hotkey, drag over part of the screen, and a chat bubble opens right next to it. The chat talks to the coding agent you already use, such as Claude Code or Codex, through the [Agent Client Protocol](https://agentclientprotocol.com). The agent gets the selected image and can read, run and edit things on your machine, asking first when it needs permission.
+Press a hotkey, click a thing on the screen or drag over part of it, and a chat bubble opens right next to it. The chat talks to the coding agent you already use, such as Claude Code or Codex, through the [Agent Client Protocol](https://agentclientprotocol.com). The agent gets the selected image and can read, run and edit things on your machine, asking first when it needs permission.
 
 Squint is early. It runs on Linux with GNOME on Wayland; macOS is planned. See [docs/PLAN.md](docs/PLAN.md) and [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -65,7 +65,7 @@ Squint's window opens on launch. Until Squint is set up, it opens on Settings, a
 2. **Shortcut:** pick a shortcut (Super + Shift + S by default) and choose Set shortcut. It runs `squint --capture`.
 3. **Agents:** Claude Code answers by default. To use another agent, open it in the list and choose Make default. Each agent starts an ACP adapter, for example `npx -y @agentclientprotocol/claude-agent-acp`. Open an agent to edit its command and use a different adapter, or add your own.
 
-Then press the shortcut anywhere, drag over something and ask.
+Then press the shortcut anywhere, drag over something and ask. To click things instead of dragging, turn on Squint's GNOME Shell extension (see Click to snap below).
 
 Settings is also in the chat: open the agent menu at the top of the chat and choose Settings. The tray menu has Open Squint and Settings too.
 
@@ -90,6 +90,30 @@ Each agent in Settings sits on one line that sums up its main settings, such as 
 - If a saved value isn't offered any more, or another choice rules it out (Claude Code has no fast mode on Haiku), the chat says so and the agent's own setting is used.
 - "Use Claude Code's defaults" (or the agent you're on) clears your changes for that agent.
 - If reading the options fails, say because the agent isn't signed in, Squint tries again when you come back to Settings. An agent that doesn't answer within 2 minutes is stopped.
+
+## Click to snap
+
+With Squint's GNOME Shell extension on, the capture outlines the thing under the pointer, such as a button, a line of a test failure or a chart, and a tag says which app it's in and what it is. Click to snap it; dragging still snaps any area.
+
+- Scroll up, or press ↑, to widen the outline to what holds the thing (the test failure, then the terminal, then the window). Scroll down or ↓ to narrow it again.
+- The thing's text goes to the agent along with its picture. It shows as a chip next to the snap: open it to see exactly what the agent gets, or choose Send picture only.
+- Squint finds things through each app's accessibility tree (AT-SPI) and asks the extension where each window is, since on Wayland only GNOME Shell knows. The extension answers only Squint.
+- GTK and GNOME apps describe themselves. Chrome, and apps built on it such as VS Code, only do while accessibility is on: start them with `--force-renderer-accessibility` for now. Where an app gives nothing, drag instead.
+- Without the extension, or on another desktop, the capture works as before: drag over anything.
+
+From a checkout, install the extension (GNOME 46 or later) and turn it on:
+
+```bash
+npm run extension:install
+```
+
+The first time, log out and back in once: GNOME Shell on Wayland only finds new extensions when it starts.
+
+To see what Squint finds at a point on the screen, build the `element_at` example. The extension only answers a program named `squint`, so run a copy with that name:
+
+```bash
+cd src-tauri && cargo build --example element_at && cp target/debug/examples/element_at /tmp/squint && /tmp/squint 400 300
+```
 
 ## Add more snaps
 
@@ -184,7 +208,9 @@ The workflow stops if the tag doesn't match the version in those three files.
 | ACP client | `src/agents/acpDriver.ts` | Speaks ACP to the agent: new and picked-up sessions, prompts with images, tool calls, permissions |
 | Chat state | `src/agents/useAgentChat.ts` | Turns agent updates into the chat transcript |
 | Main page | `src/app/` | Switches between capture and app, keeps the open chat running, sidebar and screens |
-| Capture | `src/overlay/` | Frozen screenshot, drag to select, bubble placement |
+| Capture | `src/overlay/` | Frozen screenshot, drag to select, click to snap, bubble placement |
+| Click to snap | `src-tauri/src/elements.rs` | Finds the thing under a point: window positions from the extension, the thing from the app's accessibility tree |
+| GNOME Shell extension | `gnome-extension/` | Tells Squint where windows are; answers only Squint |
 | Chat UI | `src/chat/` | Bubble, messages, tool chips, permission card, composer |
 | Saved chats | `src-tauri/src/chats.rs`, `src/chats/`, `src/home/` | Chat folders on disk, the open chat, saving as you go, the chat list |
 | Settings | `src/settings/` | Agents, shortcut, theme, capture permission |

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { AgentLogo, type AgentIdentity } from "../agents/AgentLogo";
 import { Squint, type Mood } from "../mascot/Squint";
@@ -47,6 +47,8 @@ type Props = {
   /** Takes another snap to add to this chat. */
   onSnap?: () => void;
   onRemoveSnap?: (id: string) => void;
+  /** Sends a snap as a picture only, without its text. */
+  onDropSnapText?: (id: string) => void;
 };
 
 const SUGGESTIONS = ["What is this?", "Explain this", "Extract the text", "Find the bug"];
@@ -151,7 +153,7 @@ export function ChatBubble(props: Props) {
       )}
 
       {props.snaps && props.snaps.length > 0 && (
-        <SnapTray snaps={props.snaps} onRemove={props.onRemoveSnap} />
+        <SnapTray snaps={props.snaps} onRemove={props.onRemoveSnap} onDropText={props.onDropSnapText} />
       )}
 
       <Composer
@@ -182,31 +184,74 @@ export function ChatTitle({ title, subtitle, id }: { title: string; subtitle?: s
   );
 }
 
-/** The snaps that will go with the next message, each with a remove button. */
+/**
+ * The snaps that will go with the next message, each with a remove button.
+ * A snap of a picked thing also brings its text: opening that chip shows
+ * exactly what the agent gets, and it can be dropped.
+ */
 function SnapTray({
   snaps,
   onRemove,
+  onDropText,
 }: {
   snaps: SnapThumb[];
   onRemove?: (id: string) => void;
+  onDropText?: (id: string) => void;
 }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = snaps.find((s) => s.id === openId && s.text);
   return (
-    <ul className="snap-tray" aria-label="Snaps to send">
-      {snaps.map((snap, i) => (
-        <li key={snap.id} className="snap-chip">
-          <img className="snap-thumb" src={snap.src} alt={`Snap ${i + 1}`} />
-          {onRemove && (
+    <>
+      <ul className="snap-tray" aria-label="Snaps to send">
+        {snaps.map((snap, i) => (
+          <Fragment key={snap.id}>
+            <li className="snap-chip">
+              <img className="snap-thumb" src={snap.src} alt={`Snap ${i + 1}`} />
+              {onRemove && (
+                <button
+                  type="button"
+                  onClick={() => onRemove(snap.id)}
+                  aria-label={`Remove snap ${i + 1}`}
+                >
+                  <CloseIcon size={12} />
+                </button>
+              )}
+            </li>
+            {snap.text && (
+              <li className="snap-text-chip">
+                <button
+                  type="button"
+                  aria-expanded={open?.id === snap.id}
+                  onClick={() => setOpenId(open?.id === snap.id ? null : snap.id)}
+                  title="The text that goes with this snap"
+                >
+                  <span className="snap-text-mark" aria-hidden="true">T</span>
+                  <span className="snap-text-label">{snap.text.label}</span>
+                </button>
+              </li>
+            )}
+          </Fragment>
+        ))}
+      </ul>
+      {open?.text && (
+        <div className="snap-text-panel">
+          <pre>{open.text.text}</pre>
+          {onDropText && (
             <button
               type="button"
-              onClick={() => onRemove(snap.id)}
-              aria-label={`Remove snap ${i + 1}`}
+              className="pill-button"
+              data-tone="quiet"
+              onClick={() => {
+                onDropText(open.id);
+                setOpenId(null);
+              }}
             >
-              <CloseIcon size={12} />
+              Send picture only
             </button>
           )}
-        </li>
-      ))}
-    </ul>
+        </div>
+      )}
+    </>
   );
 }
 

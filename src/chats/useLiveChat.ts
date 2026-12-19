@@ -153,6 +153,15 @@ export function useLiveChat(agents: AgentConfig[], defaultAgentId: string) {
     [],
   );
 
+  /** Sends a snap as a picture only, without the text of what it shows. */
+  const dropSnapText = useCallback(
+    (id: string) =>
+      setSnaps((prev) =>
+        prev.map((s) => (s.id === id ? { ...s, crop: { ...s.crop, element: undefined } } : s)),
+      ),
+    [],
+  );
+
   const send = (text: string) => {
     const crops = snaps.map((s) => s.crop);
     setSnaps([]);
@@ -235,6 +244,7 @@ export function useLiveChat(agents: AgentConfig[], defaultAgentId: string) {
     startFrom,
     addSnap,
     removeSnap,
+    dropSnapText,
     send,
     switchAgent,
     startWatching,

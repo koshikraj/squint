@@ -2,6 +2,8 @@ mod agent;
 mod capture;
 mod chats;
 #[cfg(target_os = "linux")]
+pub mod elements;
+#[cfg(target_os = "linux")]
 mod mcp;
 #[cfg(target_os = "linux")]
 mod live;
@@ -107,6 +109,7 @@ pub fn run() {
         .manage(CaptureState::default())
         .manage(Agents::default())
         .manage(live::LiveState::default())
+        .manage(elements::ElementsState::default())
         .setup(|app| {
             app.manage(WindowState::load(app.handle()));
             tray::create(app.handle())?;
@@ -138,6 +141,8 @@ pub fn run() {
             capture::crop_capture,
             capture::capture_permission,
             capture::request_capture_permission,
+            elements::element_at,
+            elements::element_text,
             live::live_start,
             live::live_look,
             live::live_stop,

@@ -1,5 +1,6 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import type { ElementText } from "./elements";
 import { isTauri } from "./platform";
 import mockScreen from "../dev/mock-screen.svg";
 
@@ -22,6 +23,8 @@ export type Crop = {
   base64: string;
   width: number;
   height: number;
+  /** The text of the thing it shows, when it was picked by clicking it. */
+  element?: ElementText;
 };
 
 /** Selection in image pixels. */

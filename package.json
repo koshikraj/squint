@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "tauri": "tauri",
     "test": "vitest run",
-    "dev:app": "scripts/dev-launch.sh"
+    "dev:app": "scripts/dev-launch.sh",
+    "extension:install": "scripts/install-extension.sh"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "^2.12.1",
