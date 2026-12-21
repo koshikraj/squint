@@ -7,6 +7,7 @@ import { cropCapture, cropDataUrl, startCapture, watchCaptures, type PixelRect }
 import { pickedText } from "../lib/elements";
 import { isTauri } from "../lib/platform";
 import { capturePermission, shortcutState, watchCaptureErrors } from "../lib/system";
+import { watchPointing } from "../lib/pointing";
 import { hideWindow, onAppOpen, onWindowClosed, revealCapture, showApp } from "../lib/window";
 import { CaptureView, type BubbleProps, type Shot } from "../overlay/CaptureView";
 import type { Rect } from "../overlay/geometry";
@@ -87,6 +88,38 @@ export function Main() {
         setMode("capture");
       }),
     [],
+  );
+
+  // A thing picked on the live screen opens in the chat in Squint's window,
+  // and the apps stay usable.
+  useEffect(
+    () =>
+      watchPointing(
+        (crop) => {
+          const now = latest.current;
+          const kind = captureKind(intent.current, now.mode, now.screen, now.live.chatKey !== null);
+          intent.current = null;
+          selectionGen.current++;
+          setSelectError(null);
+          setAdding(null);
+          if (kind === "add") {
+            now.live.pauseWatching();
+          } else {
+            // A new chat. The open one closes and stays saved.
+            now.live.end();
+            setShot(null);
+          }
+          void now.live.begin().then(() => {
+            latest.current.live.addSnap(crop, null);
+            toApp({ name: "live" });
+          });
+        },
+        (error) => {
+          intent.current = null;
+          if (error) console.warn(`squint: pointing ended: ${error}`);
+        },
+      ),
+    [toApp],
   );
 
   // A capture failed: Squint opens Settings, where it can be fixed.

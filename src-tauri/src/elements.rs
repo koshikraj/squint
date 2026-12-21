@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use futures_util::future::join_all;
 use serde::Serialize;
@@ -16,9 +16,9 @@ use tauri::State;
 use tokio::sync::Mutex;
 use zbus::{Connection, DynamicType, OwnedObjectPath, OwnedVariant, Type, Variant};
 
-const SHELL_NAME: &str = "dev.squint.app.Shell";
-const SHELL_PATH: &str = "/dev/squint/app/Shell";
-const SHELL_IFACE: &str = "dev.squint.app.Shell1";
+pub(crate) const SHELL_NAME: &str = "dev.squint.app.Shell";
+pub(crate) const SHELL_PATH: &str = "/dev/squint/app/Shell";
+pub(crate) const SHELL_IFACE: &str = "dev.squint.app.Shell1";
 
 const REGISTRY: &str = "org.a11y.atspi.Registry";
 const ROOT_PATH: &str = "/org/a11y/atspi/accessible/root";
@@ -46,7 +46,11 @@ const MAX_TEXT_CHARS: usize = 8000;
 const LOOKUPS_KEPT: u64 = 64;
 
 const START_TIMEOUT: Duration = Duration::from_secs(2);
-const LOOKUP_TIMEOUT: Duration = Duration::from_millis(1500);
+pub(crate) const LOOKUP_TIMEOUT: Duration = Duration::from_millis(1500);
+/// On the live screen windows can move, so their list is read again this often.
+const WINDOWS_FRESH: Duration = Duration::from_millis(400);
+/// The whole screen, for lookups in screen coordinates.
+const SCREEN: Rect = Rect { x: 0, y: 0, w: 1 << 20, h: 1 << 20 };
 const TEXT_TIMEOUT: Duration = Duration::from_secs(4);
 
 /// A rectangle in whole pixels.
@@ -102,7 +106,7 @@ type Node = (String, OwnedObjectPath);
 
 /// The thing under a point, and what holds it: `levels[0]` is the thing,
 /// each next level what holds it, out to the window.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Hit {
     pub id: u64,
     pub app: String,
@@ -147,6 +151,8 @@ pub struct Session {
     /// For each lookup, the node behind each level, to read its text later.
     lookups: HashMap<u64, Vec<Node>>,
     next_id: u64,
+    /// When the window list was read, on the live screen; None when frozen.
+    read_at: Option<Instant>,
 }
 
 impl Session {
@@ -170,11 +176,50 @@ impl Session {
             frames: HashMap::new(),
             lookups: HashMap::new(),
             next_id: 1,
+            read_at: None,
         };
         if session.overlay.is_none() {
             session.overlay = own_window(&session.windows);
         }
         Ok(session)
+    }
+
+    /// Lookups on the live screen, in screen coordinates.
+    pub(crate) async fn live() -> Result<Session, String> {
+        let mut session = tokio::time::timeout(START_TIMEOUT, Session::start("live".into(), Some(SCREEN)))
+            .await
+            .map_err(|_| "Squint's GNOME Shell extension didn't answer in time".to_string())??;
+        session.read_at = Some(Instant::now());
+        Ok(session)
+    }
+
+    /// What is at `(x, y)` on the live screen.
+    pub(crate) async fn lookup(&mut self, x: i32, y: i32) -> Option<Hit> {
+        self.refresh_windows().await;
+        self.element_at(x, y).await
+    }
+
+    /// The text of a level found by `lookup`.
+    pub(crate) async fn text_of(&self, id: u64, level: usize) -> Option<String> {
+        let node = self.lookups.get(&id)?.get(level)?;
+        Some(read_text(&self.a11y, node).await)
+    }
+
+    /// Reads the window list again if it's stale, and forgets where moved
+    /// windows' contents start.
+    async fn refresh_windows(&mut self) {
+        let Some(at) = self.read_at else { return };
+        if at.elapsed() < WINDOWS_FRESH {
+            return;
+        }
+        let Ok(windows) = list_windows(&self.bus).await else { return };
+        let old: HashMap<u64, (Rect, Rect, Rect)> =
+            self.windows.iter().map(|w| (w.id, (w.frame, w.buffer, w.client))).collect();
+        let same = |w: &ShellWindow| old.get(&w.id) == Some(&(w.frame, w.buffer, w.client));
+        let kept: Vec<u64> = windows.iter().filter(|w| same(w)).map(|w| w.id).collect();
+        self.frames.retain(|id, _| kept.contains(id));
+        self.windows = windows;
+        self.read_at = Some(Instant::now());
     }
 
     /// Squint's window may not have been on screen yet when the session started.
@@ -706,8 +751,7 @@ async fn read_text(conn: &Connection, node: &Node) -> String {
 /// For trying lookups outside Squint's window: what is at `(x, y)` on the
 /// screen, with the text of the thing itself.
 pub async fn probe(x: i32, y: i32) -> Result<Option<(Hit, String)>, String> {
-    let screen = Rect { x: 0, y: 0, w: 1 << 20, h: 1 << 20 };
-    let mut session = Session::start("probe".into(), Some(screen)).await?;
+    let mut session = Session::start("probe".into(), Some(SCREEN)).await?;
     let Some(hit) = session.element_at(x, y).await else { return Ok(None) };
     let node = session.lookups[&hit.id][0].clone();
     let text = read_text(&session.a11y, &node).await;
