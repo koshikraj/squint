@@ -16,6 +16,27 @@ export function rectFromDrag(a: Point, b: Point): Rect {
   };
 }
 
+/** A handle on a selection: a corner or a side, by compass point. */
+export type Handle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
+
+export const HANDLES: Handle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+
+/**
+ * `r` with its `handle` dragged by (dx, dy). The opposite edges stay put, and
+ * it never gets smaller than a usable selection.
+ */
+export function resizeRect(r: Rect, handle: Handle, dx: number, dy: number): Rect {
+  let left = r.x;
+  let top = r.y;
+  let right = r.x + r.w;
+  let bottom = r.y + r.h;
+  if (handle.includes("w")) left = Math.min(left + dx, right - MIN_SELECTION);
+  if (handle.includes("e")) right = Math.max(right + dx, left + MIN_SELECTION);
+  if (handle.includes("n")) top = Math.min(top + dy, bottom - MIN_SELECTION);
+  if (handle.includes("s")) bottom = Math.max(bottom + dy, top + MIN_SELECTION);
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
 export function isUsableSelection(r: Rect): boolean {
   return r.w >= MIN_SELECTION && r.h >= MIN_SELECTION;
 }

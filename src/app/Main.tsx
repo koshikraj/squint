@@ -4,7 +4,7 @@ import { chatTitle, startedLabel, type ChatSummary, type SavedChat } from "../ch
 import { useChatList } from "../chats/useChatList";
 import { useLiveChat } from "../chats/useLiveChat";
 import { cropCapture, cropDataUrl, startCapture, watchCaptures, type Crop, type PixelRect } from "../lib/capture";
-import { pickedText } from "../lib/elements";
+import { areaText, pickedText } from "../lib/elements";
 import { isTauri } from "../lib/platform";
 import { capturePermission, shortcutState, watchCaptureErrors } from "../lib/system";
 import { watchPointing } from "../lib/pointing";
@@ -128,6 +128,14 @@ export function Main() {
           intent.current = null;
           if (error) console.warn(`squint: pointing ended: ${error}`);
         },
+        (crop) => {
+          // The pick was resized: its new snap takes the old one's place
+          // while that's unsent, and otherwise waits for the next message.
+          const now = latest.current;
+          if (now.mode !== "bubble" || !now.live.chatKey) return;
+          const snapId = now.live.addSnap(crop, lastPick.current?.snapId ?? null);
+          lastPick.current = { crop, snapId };
+        },
       ),
     [toApp],
   );
@@ -198,8 +206,12 @@ export function Main() {
     setShot((s) => s && { ...s, selection: null, pixelRect: null, crop: null });
   };
 
-  /** Snaps an area dragged over, or a thing picked by clicking it, with its text. */
-  const select = async (rect: Rect, pixels: PixelRect, picked?: Target) => {
+  /**
+   * Snaps an area dragged over (a picture only), a thing picked by clicking
+   * it, with its text, or a selection resized with its handles, with the text
+   * inside it.
+   */
+  const select = async (rect: Rect, pixels: PixelRect, picked?: Target | "area") => {
     const now = latest.current;
     if (!now.shot) return;
     const gen = selectionGen.current;
@@ -207,7 +219,11 @@ export function Main() {
     try {
       const [image, element] = await Promise.all([
         cropCapture(now.shot.capture, pixels),
-        picked ? pickedText(picked.hit, picked.level) : undefined,
+        picked === "area"
+          ? areaText(now.shot.capture.id, rect, { x: rect.w / pixels.width, y: rect.h / pixels.height })
+          : picked
+            ? pickedText(picked.hit, picked.level)
+            : undefined,
       ]);
       const crop = element ? { ...image, element } : image;
       if (gen !== selectionGen.current) return;

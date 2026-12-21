@@ -59,6 +59,30 @@ export function levelName(level: ElementLevel): string {
   return level.label || level.role;
 }
 
+/** "1 line", "9 lines": what a resized selection's text chip says. */
+export function linesLabel(text: string): string {
+  const n = text.split("\n").length;
+  return n === 1 ? "1 line" : `${n} lines`;
+}
+
+/**
+ * The text inside `rect` of the capture (page pixels), after the person
+ * resized a selection, or nothing when none can be read there.
+ */
+export async function areaText(captureId: string, rect: Rect, scale: Scale): Promise<ElementText | undefined> {
+  const found = isTauri
+    ? await invoke<{ app: string; text: string } | null>("element_text_in", {
+        captureId,
+        x: rect.x,
+        y: rect.y,
+        width: rect.w,
+        height: rect.h,
+      }).catch(() => null)
+    : previewAreaText(rect, scale);
+  if (!found || !found.text.trim()) return undefined;
+  return { app: found.app, label: linesLabel(found.text), text: found.text };
+}
+
 /** A picked level's text for its snap, or nothing when it has none. */
 export async function pickedText(hit: ElementHit, level: number): Promise<ElementText | undefined> {
   const text = await elementText(hit, level).catch(() => "");
@@ -156,6 +180,23 @@ const covers = (m: Mock, x: number, y: number) =>
 
 const textOf = (m: Mock): string =>
   m.text ?? (m.kids?.length ? m.kids.map(textOf).join("\n") : m.label);
+
+/** The sample screen's text inside `rect` (page pixels): every innermost thing it touches. */
+function previewAreaText(rect: Rect, scale: Scale): { app: string; text: string } | null {
+  const area = { x: rect.x / scale.x, y: rect.y / scale.y, w: rect.w / scale.x, h: rect.h / scale.y };
+  const touches = (m: Mock) =>
+    m.rect[0] < area.x + area.w && m.rect[0] + m.rect[2] > area.x && m.rect[1] < area.y + area.h && m.rect[1] + m.rect[3] > area.y;
+  const win = PREVIEW.find((w) => covers(w, area.x + area.w / 2, area.y + area.h / 2));
+  if (!win) return null;
+  const lines: string[] = [];
+  const walk = (m: Mock) => {
+    if (!touches(m)) return;
+    if (m.kids?.length) m.kids.forEach(walk);
+    else lines.push(m.text ?? m.label);
+  };
+  walk(win);
+  return { app: win.app, text: lines.filter((l) => l.trim()).join("\n") };
+}
 
 function previewElementAt(x: number, y: number, scale: Scale): ElementHit | null {
   const win = PREVIEW.find((w) => covers(w, x, y));

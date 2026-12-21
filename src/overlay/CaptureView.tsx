@@ -5,10 +5,13 @@ import { levelName } from "../lib/elements";
 import { Squint } from "../mascot/Squint";
 import { ChatBubble } from "../chat/ChatBubble";
 import {
+  HANDLES,
   isUsableSelection,
   placeBubble,
   rectFromDrag,
+  resizeRect,
   tailDots,
+  type Handle,
   type Placement,
   type Point,
   type Rect,
@@ -44,14 +47,19 @@ type Props = {
   error: string | null;
   /** A new drag began, so the old selection is gone. */
   onSelectStart: () => void;
-  /** An area was dragged over, or a thing picked by clicking it (`picked`). */
-  onSelect: (rect: Rect, pixels: PixelRect, picked?: Target) => void;
+  /**
+   * An area was dragged over, a thing picked by clicking it (`picked`), or the
+   * selection resized with its handles (`"area"`).
+   */
+  onSelect: (rect: Rect, pixels: PixelRect, picked?: Target | "area") => void;
   /** The screenshot has loaded and can be shown. */
   onLoaded: () => void;
   bubble: BubbleProps;
 };
 
 type Drag = { start: Point; current: Point };
+/** A selection being resized by one of its handles. */
+type Resize = { handle: Handle; from: Rect; start: Point; current: Point };
 
 /**
  * The frozen screen: click a thing or drag over an area, and the chat opens
@@ -61,6 +69,7 @@ type Drag = { start: Point; current: Point };
 export function CaptureView({ shot, adding, error, onSelectStart, onSelect, onLoaded, bubble }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [resize, setResize] = useState<Resize | null>(null);
   // Where the left button went down, until it's a drag or a click.
   const press = useRef<Point | null>(null);
   const wheel = useRef(0);
@@ -96,8 +105,24 @@ export function CaptureView({ shot, adding, error, onSelectStart, onSelect, onLo
     press.current = toPoint(e);
   };
 
+  /** A handle grabbed: the selection resizes until it's let go. */
+  const onHandleDown = (handle: Handle) => (e: ReactPointerEvent<HTMLSpanElement>) => {
+    if (e.button !== 0 || !selection) return;
+    e.stopPropagation();
+    rootRef.current?.setPointerCapture(e.pointerId);
+    const p = toPoint(e);
+    setResize({ handle, from: selection, start: p, current: p });
+  };
+
+  const resized = (r: Resize): Rect =>
+    resizeRect(r.from, r.handle, r.current.x - r.start.x, r.current.y - r.start.y);
+
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const p = toPoint(e);
+    if (resize) {
+      setResize({ ...resize, current: p });
+      return;
+    }
     if (drag) {
       setDrag({ ...drag, current: p });
       return;
@@ -118,6 +143,14 @@ export function CaptureView({ shot, adding, error, onSelectStart, onSelect, onLo
   };
 
   const onPointerUp = () => {
+    if (resize) {
+      const rect = resized(resize);
+      setResize(null);
+      if (rect.x === resize.from.x && rect.y === resize.from.y && rect.w === resize.from.w && rect.h === resize.from.h) return;
+      onSelectStart();
+      onSelect(rect, toPixels(rect), "area");
+      return;
+    }
     const pressed = press.current;
     press.current = null;
     if (drag) {
@@ -157,7 +190,7 @@ export function CaptureView({ shot, adding, error, onSelectStart, onSelect, onLo
     return () => window.removeEventListener("keydown", onKey);
   }, [widen]);
 
-  const active = drag ? rectFromDrag(drag.start, drag.current) : selection;
+  const active = drag ? rectFromDrag(drag.start, drag.current) : resize ? resized(resize) : selection;
   const target = active ? null : hover.target;
   const outlined = target?.hit.levels[target.level];
 
@@ -185,11 +218,22 @@ export function CaptureView({ shot, adding, error, onSelectStart, onSelect, onLo
           data-dragging={drag ? "" : undefined}
           style={{ left: active.x, top: active.y, width: active.w, height: active.h }}
         >
-          {drag && (
+          {(drag || resize) && (
             <span className="overlay-size">
               {Math.round(active.w)} × {Math.round(active.h)}
             </span>
           )}
+          {!drag &&
+            HANDLES.map((h) => (
+              <span
+                key={h}
+                className="overlay-handle"
+                data-handle={h}
+                data-active={resize?.handle === h ? "" : undefined}
+                data-no-select
+                onPointerDown={onHandleDown(h)}
+              />
+            ))}
         </div>
       ) : (
         !outlined && <div className="overlay-scrim" />
@@ -218,7 +262,7 @@ export function CaptureView({ shot, adding, error, onSelectStart, onSelect, onLo
         </div>
       )}
 
-      {selection && !drag && <Chat selection={selection} view={view} bubble={bubble} />}
+      {selection && !drag && !resize && <Chat selection={selection} view={view} bubble={bubble} />}
     </div>
   );
 }
