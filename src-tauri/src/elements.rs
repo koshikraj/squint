@@ -74,6 +74,8 @@ impl Follow {
 /// The whole screen, for lookups in screen coordinates.
 const SCREEN: Rect = Rect { x: 0, y: 0, w: 1 << 20, h: 1 << 20 };
 const TEXT_TIMEOUT: Duration = Duration::from_secs(4);
+/// How long an app gets to say where a point falls in its text.
+const OFFSET_TIMEOUT: Duration = Duration::from_millis(600);
 
 /// A rectangle in whole pixels.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
@@ -804,11 +806,15 @@ fn gather_in<'a>(
 
 /// The lines of a node's text that show inside `seen`: from the line at its
 /// top-left corner to the line at its bottom-right. Apps that can't say where
-/// a point falls in their text keep all of it.
+/// a point falls in their text keep all of it. (GTK 4's text views never
+/// answer, so the wait is short.)
 async fn lines_inside(conn: &Connection, node: &Node, seen: &Rect, text: &str) -> String {
     let at = |x: i32, y: i32| async move {
-        call::<_, i32>(conn, &node.0, node.1.as_str(), TEXT, "GetOffsetAtPoint", &(x, y, COORD_WINDOW))
+        let point = (x, y, COORD_WINDOW);
+        let ask = call::<_, i32>(conn, &node.0, node.1.as_str(), TEXT, "GetOffsetAtPoint", &point);
+        tokio::time::timeout(OFFSET_TIMEOUT, ask)
             .await
+            .ok()?
             .ok()
             .and_then(|o| usize::try_from(o).ok())
     };
