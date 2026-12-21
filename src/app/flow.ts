@@ -1,7 +1,7 @@
 import type { Screen } from "./screens";
 
-/** What the window shows: the fullscreen capture, the app, or nothing. */
-export type Mode = "capture" | "app" | "hidden";
+/** What the window shows: the fullscreen capture, the chat bubble, the app, or nothing. */
+export type Mode = "capture" | "bubble" | "app" | "hidden";
 
 /** New capture starts a chat, the chat's camera adds to it, the shortcut neither. */
 export type Intent = "new" | "add" | null;
@@ -13,7 +13,7 @@ export type Intent = "new" | "add" | null;
 export function captureKind(intent: Intent, mode: Mode, screen: Screen, chatOpen: boolean): "add" | "new" {
   if (!chatOpen || intent === "new") return "new";
   if (intent === "add") return "add";
-  const onScreen = mode === "capture" || (mode === "app" && screen.name === "live");
+  const onScreen = mode === "capture" || mode === "bubble" || (mode === "app" && screen.name === "live");
   return onScreen ? "add" : "new";
 }
 
@@ -23,7 +23,7 @@ export function captureKind(intent: Intent, mode: Mode, screen: Screen, chatOpen
  * keeps the place an earlier capture would have gone back to.
  */
 export function returnScreen(mode: Mode, screen: Screen): Screen | null | undefined {
-  if (mode === "hidden") return null;
+  if (mode === "hidden" || mode === "bubble") return null;
   if (mode === "capture") return undefined;
   // The chat that was open closes for the new one.
   return screen.name === "live" ? { name: "home" } : screen;

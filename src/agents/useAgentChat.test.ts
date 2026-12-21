@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChatItem } from "../chat/types";
 import type { Crop } from "../lib/capture";
-import { applyUpdate, beforeQueued, buildPrompt } from "./useAgentChat";
+import { applyUpdate, beforeQueued, buildPrompt, elementNote } from "./useAgentChat";
 
 describe("applyUpdate", () => {
   it("joins streamed text into one agent message", () => {
@@ -68,6 +68,37 @@ describe("buildPrompt", () => {
     const text = parts[2].type === "text" ? parts[2].text : "";
     expect(text).toMatch(/^what is this\?\n\n\(Context: This is about the part of my screen/);
     expect(text).toContain("/cache/captures/1/a.png");
+  });
+
+  it("sends a picked thing's text right after its image", () => {
+    const picked = {
+      ...snap("a"),
+      element: { app: "Terminal", label: "Received: -900", text: "Expected: 90\nReceived: -900" },
+    };
+    const parts = buildPrompt("why?", { live: null, snaps: [picked], followUp: false, images: true });
+    expect(parts.map((p) => p.type)).toEqual(["image", "file", "text", "text"]);
+    expect(parts[2]).toEqual({
+      type: "text",
+      text: "The text of what the image shows (Terminal · Received: -900):\n```\nExpected: 90\nReceived: -900\n```",
+    });
+  });
+
+  it("sends a watched thing's fresh text after the live picture", () => {
+    const live = {
+      path: "/cache/live-1.png",
+      base64: "AAAA",
+      takenAt: 0,
+      text: { app: "Terminal", label: "tests", text: "PASS" },
+    };
+    const parts = buildPrompt("now?", { live, snaps: [], followUp: true, images: true });
+    expect(parts.map((p) => p.type)).toEqual(["image", "file", "text", "text"]);
+    const note = parts[2].type === "text" ? parts[2].text : "";
+    expect(note).toMatch(/^The text of what the image shows as of .+ \(Terminal · tests\):\n```\nPASS\n```$/);
+  });
+
+  it("fences picked text past any backticks in it", () => {
+    const note = elementNote({ app: "Code", label: "README.md", text: "```js\nhi\n```" }, 2);
+    expect(note).toBe("The text of what image 2 shows (Code · README.md):\n````\n```js\nhi\n```\n````");
   });
 
   it("says later snaps are more parts of the screen, in order", () => {

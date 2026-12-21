@@ -5,7 +5,7 @@ import type { AgentConfig } from "../agents/types";
 import { useAgentChat, type ChatKey } from "../agents/useAgentChat";
 import type { WatchState } from "../chat/ChatBubble";
 import type { Capture, Crop, PixelRect } from "../lib/capture";
-import { lookLive, onLiveStopped, startLive, stopLive } from "../lib/live";
+import { lookLive, onLiveStopped, startLive, startLivePick, stopLive } from "../lib/live";
 import { isTauri } from "../lib/platform";
 import { fromSavedItems, type SavedChat } from "./saved";
 import { createChat, keepSnap, loadSnap, snapUrl } from "./store";
@@ -153,6 +153,15 @@ export function useLiveChat(agents: AgentConfig[], defaultAgentId: string) {
     [],
   );
 
+  /** Sends a snap as a picture only, without the text of what it shows. */
+  const dropSnapText = useCallback(
+    (id: string) =>
+      setSnaps((prev) =>
+        prev.map((s) => (s.id === id ? { ...s, crop: { ...s.crop, element: undefined } } : s)),
+      ),
+    [],
+  );
+
   const send = (text: string) => {
     const crops = snaps.map((s) => s.crop);
     setSnaps([]);
@@ -207,6 +216,22 @@ export function useLiveChat(agents: AgentConfig[], defaultAgentId: string) {
     }
   };
 
+  /** Watches the thing picked on the live screen, whose snap is `crop`. */
+  const startWatchingPick = async (crop: Crop, snapId: string | null): Promise<boolean> => {
+    setWatch("starting");
+    try {
+      await startLivePick();
+      setWatched(crop);
+      setWatch("on");
+      setSnaps((prev) => prev.filter((s) => s.id !== snapId));
+      return true;
+    } catch (err) {
+      setWatch("off");
+      notice(`Couldn't start live view. ${String(err)}`, "error");
+      return false;
+    }
+  };
+
   const stopWatching = async () => {
     await stopLive();
     setWatch("off");
@@ -235,9 +260,11 @@ export function useLiveChat(agents: AgentConfig[], defaultAgentId: string) {
     startFrom,
     addSnap,
     removeSnap,
+    dropSnapText,
     send,
     switchAgent,
     startWatching,
+    startWatchingPick,
     stopWatching,
     pauseWatching,
   };

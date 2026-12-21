@@ -3,16 +3,20 @@ import { ChatBubble } from "../chat/ChatBubble";
 import { chatTitle, startedLabel, type ChatSummary, type SavedChat } from "../chats/saved";
 import { useChatList } from "../chats/useChatList";
 import { useLiveChat } from "../chats/useLiveChat";
-import { cropCapture, cropDataUrl, startCapture, watchCaptures, type PixelRect } from "../lib/capture";
+import { cropCapture, cropDataUrl, startCapture, watchCaptures, type Crop, type PixelRect } from "../lib/capture";
+import { pickedText } from "../lib/elements";
 import { isTauri } from "../lib/platform";
 import { capturePermission, shortcutState, watchCaptureErrors } from "../lib/system";
+import { watchPointing } from "../lib/pointing";
 import { hideWindow, onAppOpen, onWindowClosed, revealCapture, showApp } from "../lib/window";
 import { CaptureView, type BubbleProps, type Shot } from "../overlay/CaptureView";
 import type { Rect } from "../overlay/geometry";
+import type { Target } from "../overlay/useElementHover";
 import { ChatView } from "../home/ChatView";
 import type { CaptureError } from "../settings/Settings";
 import { useSettings, useTheme } from "../settings/settings";
 import { AppShell } from "./AppShell";
+import { FloatingChat } from "./FloatingChat";
 import { captureKind, openingScreen, returnScreen, type Intent, type Mode } from "./flow";
 import type { Screen } from "./screens";
 
@@ -46,8 +50,13 @@ export function Main() {
   const latest = useRef({ mode, screen, shot, adding, live });
   latest.current = { mode, screen, shot, adding, live };
 
+  // Bumped for each thing picked on the live screen, so its bubble is shown afresh.
+  const [picks, setPicks] = useState(0);
+  // The last thing picked on the live screen, to watch it live from the bubble.
+  const lastPick = useRef<{ crop: Crop; snapId: string } | null>(null);
+
   useEffect(() => {
-    document.documentElement.dataset.mode = mode === "capture" ? "capture" : "app";
+    document.documentElement.dataset.mode = mode === "hidden" ? "app" : mode;
   }, [mode]);
 
   /** Shows the app on `next`, leaving the capture behind. */
@@ -85,6 +94,42 @@ export function Main() {
         setMode("capture");
       }),
     [],
+  );
+
+  // A thing picked on the live screen opens a chat bubble beside it, and the
+  // apps stay usable.
+  useEffect(
+    () =>
+      watchPointing(
+        (crop) => {
+          const now = latest.current;
+          const kind = captureKind(intent.current, now.mode, now.screen, now.live.chatKey !== null);
+          intent.current = null;
+          selectionGen.current++;
+          setSelectError(null);
+          setAdding(null);
+          if (kind === "add") {
+            now.live.pauseWatching();
+          } else {
+            // A new chat. The open one closes and stays saved.
+            now.live.end();
+            setShot(null);
+          }
+          void now.live.begin().then(() => {
+            const snapId = latest.current.live.addSnap(crop, null);
+            lastPick.current = { crop, snapId };
+            returnTo.current = null;
+            setScreen({ name: "live" });
+            setPicks((n) => n + 1);
+            setMode("bubble");
+          });
+        },
+        (error) => {
+          intent.current = null;
+          if (error) console.warn(`squint: pointing ended: ${error}`);
+        },
+      ),
+    [toApp],
   );
 
   // A capture failed: Squint opens Settings, where it can be fixed.
@@ -153,13 +198,18 @@ export function Main() {
     setShot((s) => s && { ...s, selection: null, pixelRect: null, crop: null });
   };
 
-  const select = async (rect: Rect, pixels: PixelRect) => {
+  /** Snaps an area dragged over, or a thing picked by clicking it, with its text. */
+  const select = async (rect: Rect, pixels: PixelRect, picked?: Target) => {
     const now = latest.current;
     if (!now.shot) return;
     const gen = selectionGen.current;
     setShot((s) => s && { ...s, selection: rect, pixelRect: pixels, crop: null });
     try {
-      const crop = await cropCapture(now.shot.capture, pixels);
+      const [image, element] = await Promise.all([
+        cropCapture(now.shot.capture, pixels),
+        picked ? pickedText(picked.hit, picked.level) : undefined,
+      ]);
+      const crop = element ? { ...image, element } : image;
       if (gen !== selectionGen.current) return;
       // The first snap starts a chat in a folder of its own; later ones join it.
       await now.live.begin();
@@ -201,8 +251,11 @@ export function Main() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // In the app the chat stays open while you work elsewhere.
-      if (e.key !== "Escape" || latest.current.mode !== "capture") return;
+      // In the app the chat stays open while you work elsewhere; Esc closes
+      // a capture or a bubble.
+      if (e.key !== "Escape") return;
+      if (latest.current.mode === "bubble") return closeCapture();
+      if (latest.current.mode !== "capture") return;
       if (latest.current.adding) goBack();
       else closeCapture();
     };
@@ -258,8 +311,17 @@ export function Main() {
     items: live.items,
     status: live.status,
     watch: live.watch,
-    // Watching needs a region selected in this session.
-    onWatch: shot?.pixelRect ? () => void startWatching() : undefined,
+    // Watching needs a region selected in this session: a thing picked on the
+    // live screen, or an area of a frozen capture.
+    onWatch:
+      mode === "bubble" && lastPick.current
+        ? () => {
+            const pick = lastPick.current;
+            if (pick) void live.startWatchingPick(pick.crop, pick.snapId);
+          }
+        : shot?.pixelRect
+          ? () => void startWatching()
+          : undefined,
     onStopWatching: () => void live.stopWatching(),
     onSwitchAgent: live.switchAgent,
     onOpenSettings: () => toApp({ name: "settings" }),
@@ -267,13 +329,31 @@ export function Main() {
     onStop: live.stop,
     onAnswer: live.answer,
     onClose: closeCapture,
-    snaps: live.snaps.map((s) => ({ id: s.id, src: cropDataUrl(s.crop) })),
+    snaps: live.snaps.map((s) => ({
+      id: s.id,
+      src: cropDataUrl(s.crop),
+      text: s.crop.element && {
+        label: `${s.crop.element.app} · ${s.crop.element.label}`,
+        text: s.crop.element.text,
+      },
+    })),
     onSnap: () => {
       intent.current = "add";
       void startCapture();
     },
     onRemoveSnap: live.removeSnap,
+    onDropSnapText: live.dropSnapText,
   };
+
+  if (mode === "bubble") {
+    return (
+      <FloatingChat
+        key={picks}
+        bubble={{ ...bubble, onOpenInWindow: () => toApp({ name: "live" }) }}
+        onFallback={() => toApp({ name: "live" })}
+      />
+    );
+  }
 
   if (mode === "capture" && shot) {
     return (
@@ -282,7 +362,7 @@ export function Main() {
         adding={adding !== null}
         error={selectError}
         onSelectStart={startSelecting}
-        onSelect={(rect, pixels) => void select(rect, pixels)}
+        onSelect={(rect, pixels, picked) => void select(rect, pixels, picked)}
         onLoaded={() => void revealCapture()}
         bubble={{ ...bubble, onOpenInWindow: () => toApp({ name: "live" }) }}
       />

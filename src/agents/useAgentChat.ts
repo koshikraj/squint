@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatItem, ChatStatus } from "../chat/types";
 import { cropDataUrl, type Crop } from "../lib/capture";
+import type { ElementText } from "../lib/elements";
 import type { LiveFrame } from "../lib/live";
 import type {
   AgentConfig,
@@ -111,17 +112,33 @@ export function buildPrompt(
     notes.push(
       `The ${snaps.length > 0 ? "first attached image" : "attached image"} shows the part of my screen I'm watching, live as of ${at}, and is saved at ${live.path}. You can call the \`look\` tool to see it again after you change something.`,
     );
+    // A watched thing's text, read again now.
+    if (live.text) parts.push({ type: "text", text: elementNote(live.text, null, at) });
   }
-  for (const c of snaps) {
+  snaps.forEach((c, i) => {
     if (images) parts.push({ type: "image", base64: c.base64, mimeType: "image/png" });
     parts.push({ type: "file", path: c.path, name: basename(c.path), mimeType: "image/png" });
-  }
+    // A thing picked by clicking it brings its text, right after its image.
+    if (c.element) parts.push({ type: "text", text: elementNote(c.element, snaps.length > 1 ? i + 1 : null) });
+  });
   if (snaps.length > 0) notes.push(snapNote(snaps, followUp || live !== null));
   parts.push({
     type: "text",
     text: notes.length > 0 ? `${text}\n\n(Context: ${notes.join(" ")})` : text,
   });
   return parts;
+}
+
+/**
+ * The text of a picked thing, fenced so the agent reads it as quoted. `at`
+ * says when it was read, for a thing watched live.
+ */
+export function elementNote(e: ElementText, n: number | null, at?: string): string {
+  const longest = Math.max(2, ...(e.text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = "`".repeat(longest + 1);
+  const which = n === null ? "the image" : `image ${n}`;
+  const when = at ? ` as of ${at}` : "";
+  return `The text of what ${which} shows${when} (${e.app} · ${e.label}):\n${fence}\n${e.text}\n${fence}`;
 }
 
 function snapNote(snaps: Crop[], more: boolean): string {

@@ -1,13 +1,16 @@
-//! Live view: keeps a screen-share session open after a selection and saves
-//! the selected region whenever the screen changes (at most `MAX_FPS` times a
-//! second). The newest frame is always `<cache>/live/latest.png`; the overlay
-//! and Squint's MCP `look` tool read it from there.
+//! Live view, two ways. After a frozen capture it keeps a screen-share
+//! session open and saves the selected region whenever the screen changes (at
+//! most `MAX_FPS` times a second). After pointing at a thing on the live
+//! screen it asks Squint's GNOME Shell extension for the thing's box instead,
+//! following the thing as it moves, with no screen sharing. Either way the
+//! newest frame is always `<cache>/live/latest.png`; the chat and Squint's MCP
+//! `look` tool read it from there.
 
 use std::{
     path::{Path, PathBuf},
     process::Stdio,
     sync::Mutex,
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use serde::Serialize;
@@ -17,7 +20,7 @@ use tokio::{
     sync::oneshot,
 };
 
-use crate::{capture::CaptureState, windows};
+use crate::{capture::CaptureState, elements::Follow, shell, windows};
 
 /// Frames per second the live view saves while the screen is changing.
 const MAX_FPS: u32 = 4;
@@ -27,7 +30,16 @@ const KEEP_FRAMES: u32 = 6;
 #[derive(Default)]
 pub struct LiveState {
     stop: Mutex<Option<oneshot::Sender<()>>>,
+    /// Where frames sent to the agent are kept: beside the capture or the snap.
+    keep: Mutex<Option<PathBuf>>,
+    /// The watched thing and what its tag said, to send its text fresh.
+    thing: Mutex<Option<(Follow, (String, String))>>,
 }
+
+/// How often a watched thing is captured: as often as the screen share saves.
+const WATCH_EVERY: Duration = Duration::from_millis(1000 / MAX_FPS as u64);
+/// Failed captures in a row before watching gives up.
+const WATCH_FAILURES: u32 = 3;
 
 /// Selected region in screenshot pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -99,6 +111,105 @@ fn publish(dir: &Path, frame: &Path) -> bool {
     std::fs::copy(frame, &tmp).is_ok() && std::fs::rename(&tmp, dir.join("latest.png")).is_ok()
 }
 
+/// Makes `png` the newest live frame, atomically like `publish`.
+fn publish_png(dir: &Path, png: &[u8]) -> bool {
+    let tmp = dir.join("latest.tmp");
+    std::fs::write(&tmp, png).is_ok() && std::fs::rename(&tmp, dir.join("latest.png")).is_ok()
+}
+
+/// Remembers where kept frames go and what thing, if any, is watched.
+fn set_watched(app: &AppHandle, keep: PathBuf, thing: Option<(Follow, (String, String))>) {
+    let state = app.state::<LiveState>();
+    if let Ok(mut k) = state.keep.lock() {
+        *k = Some(keep);
+    }
+    if let Ok(mut t) = state.thing.lock() {
+        *t = thing;
+    }
+}
+
+/// Watches the thing picked on the live screen through Squint's GNOME Shell
+/// extension: its box is captured a few times a second, following the thing
+/// as it moves, and only frames that changed are kept. The extension shows a
+/// "Live" outline and badge around it meanwhile.
+#[tauri::command]
+pub async fn live_watch_pick(app: AppHandle) -> Result<(), String> {
+    stop(&app);
+    let picked = app
+        .state::<shell::BubbleState>()
+        .picked()
+        .ok_or("There's nothing picked to watch. Point at something first.")?;
+    let dir = live_dir(&app).ok_or("No cache folder for live view")?;
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+
+    let follow = picked.follow.clone();
+    let mut rect = match &follow {
+        Some(f) => f.rect().await.ok_or("What you picked isn't on screen any more.")?,
+        None => picked.thing,
+    };
+    // The live outline takes the pin's place, and neither is in the frames.
+    shell::clear_pin().await;
+    let mut last = shell::capture_area(rect).await?;
+    if !publish_png(&dir, &last) {
+        return Err("Couldn't save the first live frame".into());
+    }
+    if let Err(e) = shell::show_watching(rect).await {
+        return Err(format!("Squint's GNOME Shell extension can't show live view yet; install it again and log out and back in. ({e})"));
+    }
+
+    write_state(&dir, true);
+    let about = picked.about.clone().unwrap_or_default();
+    set_watched(&app, picked.folder.clone(), follow.clone().map(|f| (f, about)));
+    let (tx, mut stop_rx) = oneshot::channel::<()>();
+    if let Ok(mut slot) = app.state::<LiveState>().stop.lock() {
+        *slot = Some(tx);
+    }
+
+    let app2 = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let mut failures = 0;
+        let reason = loop {
+            tokio::select! {
+                _ = &mut stop_rx => break None,
+                _ = tokio::time::sleep(WATCH_EVERY) => {}
+            }
+            if let Some(f) = &follow {
+                match f.rect().await {
+                    Some(now) if now != rect => {
+                        rect = now;
+                        let _ = shell::show_watching(rect).await;
+                    }
+                    Some(_) => {}
+                    None => break Some("What you were watching is gone.".to_string()),
+                }
+            }
+            match shell::capture_area(rect).await {
+                Ok(png) => {
+                    failures = 0;
+                    if png != last && publish_png(&dir, &png) {
+                        last = png;
+                        let _ = app2.emit_to(windows::MAIN, "live:frame", now_millis() as u64);
+                    }
+                }
+                Err(e) => {
+                    failures += 1;
+                    if failures >= WATCH_FAILURES {
+                        break Some(format!("Squint's GNOME Shell extension stopped answering: {e}"));
+                    }
+                }
+            }
+        };
+        shell::hide_watching().await;
+        write_state(&dir, false);
+        if let Ok(mut t) = app2.state::<LiveState>().thing.lock() {
+            *t = None;
+        }
+        let _ = app2.emit_to(windows::MAIN, "live:stopped", Stopped { reason });
+    });
+    Ok(())
+}
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Stopped {
@@ -146,6 +257,11 @@ pub async fn live_start(
 
     // Until the screen changes there are no new frames, so start from the
     // region of the screenshot the person just selected.
+    set_watched(
+        &app,
+        Path::new(&capture.path).parent().map(Path::to_path_buf).unwrap_or_default(),
+        None,
+    );
     let seed = image::open(&capture.path)
         .map_err(|e| format!("Couldn't open the screenshot: {e}"))?
         .crop_imm(x, y, width.max(1), height.max(1));
@@ -248,20 +364,40 @@ pub struct LiveFrame {
     path: String,
     base64: String,
     taken_at: u64,
+    /// The watched thing's text as it is now, when a thing is watched.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    text: Option<LiveText>,
 }
 
-/// The region as it looks now: copies the newest frame into the capture's
-/// folder (so the chat keeps it) and returns it ready for the agent.
+#[derive(Serialize)]
+pub struct LiveText {
+    app: String,
+    label: String,
+    text: String,
+}
+
+/// The region as it looks now: copies the newest frame beside the capture or
+/// snap (so the chat keeps it) and returns it ready for the agent, with the
+/// watched thing's text read again.
 #[tauri::command]
-pub async fn live_look(app: AppHandle, captures: State<'_, CaptureState>) -> Result<LiveFrame, String> {
+pub async fn live_look(app: AppHandle) -> Result<LiveFrame, String> {
     let dir = live_dir(&app).ok_or("No cache folder for live view")?;
-    let capture = captures
-        .current
+    let state = app.state::<LiveState>();
+    let keep_dir = state
+        .keep
         .lock()
         .map_err(|e| e.to_string())?
         .clone()
-        .ok_or("There's no capture to watch.")?;
-    tauri::async_runtime::spawn_blocking(move || {
+        .ok_or("There's nothing being watched.")?;
+    let thing = state.thing.lock().ok().and_then(|t| t.clone());
+    let text = match thing {
+        Some((follow, (app_name, label))) => {
+            let text = follow.text().await;
+            (!text.trim().is_empty()).then_some(LiveText { app: app_name, label, text })
+        }
+        None => None,
+    };
+    let mut frame = tauri::async_runtime::spawn_blocking(move || {
         let latest = dir.join("latest.png");
         let taken_at = std::fs::metadata(&latest)
             .and_then(|m| m.modified())
@@ -269,17 +405,20 @@ pub async fn live_look(app: AppHandle, captures: State<'_, CaptureState>) -> Res
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
             .map(|d| d.as_millis() as u64)
             .unwrap_or_default();
-        let keep = Path::new(&capture.path).with_file_name(format!("live-{}.png", now_millis()));
+        let keep = keep_dir.join(format!("live-{}.png", now_millis()));
         std::fs::copy(&latest, &keep).map_err(|e| format!("No live frame yet: {e}"))?;
         let img = image::open(&keep).map_err(|e| format!("Couldn't read the live frame: {e}"))?;
-        Ok(LiveFrame {
+        Ok::<_, String>(LiveFrame {
             path: keep.to_string_lossy().into_owned(),
             base64: crate::capture::agent_png(img)?,
             taken_at,
+            text: None,
         })
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())??;
+    frame.text = text;
+    Ok(frame)
 }
 
 #[cfg(test)]

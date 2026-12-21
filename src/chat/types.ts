@@ -44,4 +44,9 @@ export type ChatItem =
 export type ChatStatus = "connecting" | "ready" | "thinking" | "error";
 
 /** A snap waiting to be sent with the next message. */
-export type SnapThumb = { id: string; src: string };
+export type SnapThumb = {
+  id: string;
+  src: string;
+  /** The text of the thing it shows, sent with it unless dropped. */
+  text?: { label: string; text: string };
+};

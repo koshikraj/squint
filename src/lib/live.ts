@@ -4,7 +4,13 @@ import type { Capture, Crop, PixelRect } from "./capture";
 import { isTauri } from "./platform";
 
 /** The selected region as it looks now. */
-export type LiveFrame = { path: string; base64: string; takenAt: number };
+export type LiveFrame = {
+  path: string;
+  base64: string;
+  takenAt: number;
+  /** A watched thing's text, read again with the frame. */
+  text?: { app: string; label: string; text: string };
+};
 
 /** How the agent starts Squint's MCP server for the `look` tool. */
 export type LookServer = { command: string; args: string[] };
@@ -13,6 +19,15 @@ export type LookServer = { command: string; args: string[] };
 export async function startLive(capture: Capture, rect: PixelRect): Promise<void> {
   if (!isTauri) return;
   await invoke("live_start", { id: capture.id, ...rect });
+}
+
+/**
+ * Watches the thing just picked on the live screen through Squint's GNOME
+ * Shell extension, following it as it moves, with no screen sharing.
+ */
+export async function startLivePick(): Promise<void> {
+  if (!isTauri) return;
+  await invoke("live_watch_pick");
 }
 
 export async function stopLive(): Promise<void> {
