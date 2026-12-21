@@ -4,6 +4,7 @@
 //! and thought dots.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -26,6 +27,12 @@ const FOLLOW_EVERY: Duration = Duration::from_millis(700);
 #[derive(Default)]
 pub struct BubbleState {
     thing: Mutex<Option<Rect>>,
+    /// The picked thing itself, when it was clicked rather than dragged over.
+    follow: Mutex<Option<Follow>>,
+    /// What the tag said about it: the app and the thing.
+    about: Mutex<Option<(String, String)>>,
+    /// Where its snap was saved, to keep live frames beside it.
+    folder: Mutex<Option<PathBuf>>,
     /// Width, height and tallest height of the bubble window.
     size: Mutex<Option<(f64, f64, f64)>>,
     /// Counts picks, so following an older one stops.
@@ -34,11 +41,40 @@ pub struct BubbleState {
 
 impl BubbleState {
     /// The bubble is now about `thing`, on screen.
-    pub fn set_thing(&self, thing: Rect) -> u64 {
+    pub fn set_thing(&self, thing: Rect, follow: Option<Follow>, about: Option<(String, String)>, folder: PathBuf) -> u64 {
         if let Ok(mut t) = self.thing.lock() {
             *t = Some(thing);
         }
+        if let Ok(mut f) = self.follow.lock() {
+            *f = follow;
+        }
+        if let Ok(mut a) = self.about.lock() {
+            *a = about;
+        }
+        if let Ok(mut f) = self.folder.lock() {
+            *f = Some(folder);
+        }
         self.picks.fetch_add(1, Ordering::SeqCst) + 1
+    }
+}
+
+/// The picked thing, to watch it live: where it is, how to follow it, what
+/// the tag said, and where its snap is.
+pub(crate) struct Picked {
+    pub thing: Rect,
+    pub follow: Option<Follow>,
+    pub about: Option<(String, String)>,
+    pub folder: PathBuf,
+}
+
+impl BubbleState {
+    pub(crate) fn picked(&self) -> Option<Picked> {
+        Some(Picked {
+            thing: self.thing.lock().ok().and_then(|t| *t)?,
+            follow: self.follow.lock().ok().and_then(|f| f.clone()),
+            about: self.about.lock().ok().and_then(|a| a.clone()),
+            folder: self.folder.lock().ok().and_then(|f| f.clone())?,
+        })
     }
 }
 
@@ -68,22 +104,46 @@ fn moved_little(a: Rect, b: Rect) -> bool {
     (a.x - b.x).abs() <= 2 && (a.y - b.y).abs() <= 2 && (a.w - b.w).abs() <= 2 && (a.h - b.h).abs() <= 2
 }
 
-async fn call<B>(method: &str, body: &B) -> Result<(), String>
+async fn ask<B, R>(method: &str, body: &B) -> Result<R, String>
 where
     B: serde::Serialize + zbus::DynamicType,
+    R: serde::de::DeserializeOwned + zbus::Type,
 {
     let bus = BUS
         .get_or_try_init(|| async { Connection::session().await })
         .await
         .map_err(|e| e.to_string())?;
-    tokio::time::timeout(
+    let reply = tokio::time::timeout(
         CALL_TIMEOUT,
         bus.call_method(Some(SHELL_NAME), SHELL_PATH, Some(SHELL_IFACE), method, body),
     )
     .await
     .map_err(|_| format!("Squint's GNOME Shell extension didn't answer {method}"))?
     .map_err(|e| e.to_string())?;
-    Ok(())
+    reply.body().deserialize::<R>().map_err(|e| e.to_string())
+}
+
+async fn call<B>(method: &str, body: &B) -> Result<(), String>
+where
+    B: serde::Serialize + zbus::DynamicType,
+{
+    ask::<B, ()>(method, body).await
+}
+
+/// A PNG of `rect` of the screen, as it is now.
+pub(crate) async fn capture_area(rect: Rect) -> Result<Vec<u8>, String> {
+    ask("CaptureArea", &(rect.x, rect.y, rect.w, rect.h)).await
+}
+
+/// Shows that Squint is watching `rect` live.
+pub(crate) async fn show_watching(rect: Rect) -> Result<(), String> {
+    let options: HashMap<&str, Variant> =
+        HashMap::from([("rect", Variant::from(Structure::from((rect.x, rect.y, rect.w, rect.h))))]);
+    call("ShowWatching", &options).await
+}
+
+pub(crate) async fn hide_watching() {
+    let _ = call("HideWatching", &()).await;
 }
 
 /// Asks the extension to put the bubble beside its thing.

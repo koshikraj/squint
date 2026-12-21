@@ -15,7 +15,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 const BUS_NAME = 'dev.squint.app.Shell';
 const OBJECT_PATH = '/dev/squint/app/Shell';
 const IFACE_NAME = 'dev.squint.app.Shell1';
-const VERSION = 3;
+const VERSION = 4;
 
 const IFACE = `
 <node>
@@ -56,6 +56,13 @@ const IFACE = `
     <method name="ReleaseBubble"/>
     <!-- Takes the pin away; the window stays where it is. -->
     <method name="ClearPin"/>
+    <!-- Shows that Squint is watching an area: an outline just outside it
+         and a "Live" badge, never inside the area, so frames don't show
+         them. Options: "rect" (iiii). -->
+    <method name="ShowWatching">
+      <arg type="a{sv}" direction="in" name="options"/>
+    </method>
+    <method name="HideWatching"/>
     <signal name="PointerMoved">
       <arg type="i" name="x"/>
       <arg type="i" name="y"/>
@@ -632,6 +639,64 @@ class Pointing {
     }
 }
 
+/**
+ * The sign that Squint is watching an area live: a pink outline with a white
+ * ring just outside it and a pulsing "Live" badge above it, over every window.
+ * Nothing is drawn inside the area, so the frames Squint takes of it don't
+ * show it.
+ */
+class Watching {
+    constructor() {
+        this._ring = new St.Widget({
+            style: 'border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 9px;',
+            layout_manager: new Clutter.BinLayout(),
+        });
+        this._ring.add_child(new St.Widget({
+            x_expand: true, y_expand: true,
+            style: `border: 3px solid ${PINK}; border-radius: 7px;`,
+        }));
+        this._badge = new St.BoxLayout({
+            style: `background-color: ${PINK}; color: #ffffff; border-radius: 999px;` +
+                ' padding: 2px 10px 2px 8px; spacing: 6px; font-size: 12px; font-weight: bold;' +
+                ' box-shadow: 0 4px 12px rgba(36, 31, 69, 0.3);',
+        });
+        this._dot = new St.Widget({
+            y_align: Clutter.ActorAlign.CENTER,
+            width: 8, height: 8,
+            style: 'background-color: #ffffff; border-radius: 999px;',
+        });
+        this._badge.add_child(this._dot);
+        this._badge.add_child(new St.Label({text: 'Live', y_align: Clutter.ActorAlign.CENTER}));
+        Main.uiGroup.add_child(this._ring);
+        Main.uiGroup.add_child(this._badge);
+        this._pulse = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 700, () => {
+            this._dot.ease({
+                opacity: this._dot.opacity > 128 ? 60 : 255,
+                duration: 600,
+                mode: Clutter.AnimationMode.EASE_IN_OUT_QUAD,
+            });
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    show([x, y, width, height]) {
+        // 5 pixels of line and ring sit wholly outside the area.
+        this._ring.set_position(x - 5, y - 5);
+        this._ring.set_size(width + 10, height + 10);
+        const [, badgeHeight] = this._badge.get_preferred_height(-1);
+        const above = y - 5 - badgeHeight - 4;
+        this._badge.set_position(x - 5, above >= 0 ? above : y + height + 9);
+    }
+
+    destroy() {
+        if (this._pulse)
+            GLib.source_remove(this._pulse);
+        this._pulse = 0;
+        this._ring.destroy();
+        this._badge.destroy();
+    }
+}
+
 class SquintService {
     constructor() {
         this._pointing = null;
@@ -725,6 +790,22 @@ class SquintService {
         });
     }
 
+    ShowWatchingAsync([options], invocation) {
+        this._guard(invocation, () => {
+            this._watching ??= new Watching();
+            this._watching.show(options.rect.deepUnpack());
+            invocation.return_value(null);
+        });
+    }
+
+    HideWatchingAsync(_params, invocation) {
+        this._guard(invocation, () => {
+            this._watching?.destroy();
+            this._watching = null;
+            invocation.return_value(null);
+        });
+    }
+
     ClearPinAsync(_params, invocation) {
         this._guard(invocation, () => {
             this._bubble?.clearPin();
@@ -752,6 +833,8 @@ class SquintService {
         this._pointing?.stop(true);
         this._bubble?.destroy();
         this._bubble = null;
+        this._watching?.destroy();
+        this._watching = null;
     }
 }
 

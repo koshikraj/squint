@@ -50,6 +50,7 @@ pub(crate) const LOOKUP_TIMEOUT: Duration = Duration::from_millis(1500);
 /// On the live screen windows can move, so their list is read again this often.
 const WINDOWS_FRESH: Duration = Duration::from_millis(400);
 /// A thing found by a lookup, to check where it is later.
+#[derive(Clone)]
 pub(crate) struct Follow {
     conn: Connection,
     node: Node,
@@ -62,6 +63,11 @@ impl Follow {
         let (state, ext) = tokio::join!(states(&self.conn, &self.node), extents(&self.conn, &self.node));
         let ext = ext.filter(|e| e.w > 0 && e.h > 0)?;
         (state & STATE_SHOWING != 0).then(|| ext.moved(self.base.0, self.base.1))
+    }
+
+    /// The thing's text as it is now.
+    pub(crate) async fn text(&self) -> String {
+        read_text(&self.conn, &self.node).await
     }
 }
 

@@ -3,7 +3,7 @@ import { ChatBubble } from "../chat/ChatBubble";
 import { chatTitle, startedLabel, type ChatSummary, type SavedChat } from "../chats/saved";
 import { useChatList } from "../chats/useChatList";
 import { useLiveChat } from "../chats/useLiveChat";
-import { cropCapture, cropDataUrl, startCapture, watchCaptures, type PixelRect } from "../lib/capture";
+import { cropCapture, cropDataUrl, startCapture, watchCaptures, type Crop, type PixelRect } from "../lib/capture";
 import { pickedText } from "../lib/elements";
 import { isTauri } from "../lib/platform";
 import { capturePermission, shortcutState, watchCaptureErrors } from "../lib/system";
@@ -52,6 +52,8 @@ export function Main() {
 
   // Bumped for each thing picked on the live screen, so its bubble is shown afresh.
   const [picks, setPicks] = useState(0);
+  // The last thing picked on the live screen, to watch it live from the bubble.
+  const lastPick = useRef<{ crop: Crop; snapId: string } | null>(null);
 
   useEffect(() => {
     document.documentElement.dataset.mode = mode === "hidden" ? "app" : mode;
@@ -114,7 +116,8 @@ export function Main() {
             setShot(null);
           }
           void now.live.begin().then(() => {
-            latest.current.live.addSnap(crop, null);
+            const snapId = latest.current.live.addSnap(crop, null);
+            lastPick.current = { crop, snapId };
             returnTo.current = null;
             setScreen({ name: "live" });
             setPicks((n) => n + 1);
@@ -308,8 +311,17 @@ export function Main() {
     items: live.items,
     status: live.status,
     watch: live.watch,
-    // Watching needs a region selected in this session.
-    onWatch: shot?.pixelRect ? () => void startWatching() : undefined,
+    // Watching needs a region selected in this session: a thing picked on the
+    // live screen, or an area of a frozen capture.
+    onWatch:
+      mode === "bubble" && lastPick.current
+        ? () => {
+            const pick = lastPick.current;
+            if (pick) void live.startWatchingPick(pick.crop, pick.snapId);
+          }
+        : shot?.pixelRect
+          ? () => void startWatching()
+          : undefined,
     onStopWatching: () => void live.stopWatching(),
     onSwitchAgent: live.switchAgent,
     onOpenSettings: () => toApp({ name: "settings" }),

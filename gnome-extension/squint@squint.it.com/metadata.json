@@ -4,5 +4,5 @@
   "description": "Lets you point at things on the screen and ask Squint about them: it outlines what is under the pointer and tells Squint where your windows are. Only Squint can ask.",
   "shell-version": ["46", "47", "48", "49", "50"],
   "url": "https://github.com/koshikraj/squint",
-  "version-name": "0.3"
+  "version-name": "0.4"
 }

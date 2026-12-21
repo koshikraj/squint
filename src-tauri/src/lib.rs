@@ -166,6 +166,7 @@ pub fn run() {
             shell::resize_bubble,
             live::live_start,
             live::live_look,
+            live::live_watch_pick,
             live::live_stop,
             mcp::look_server,
             agent::agent_spawn,

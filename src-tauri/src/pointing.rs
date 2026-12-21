@@ -284,10 +284,14 @@ async fn pick(app: &AppHandle, conn: &Connection, session: &Session, rect: Rect,
         let mut picked = capture::keep_picked(app, &png)?;
         // The chat bubble goes beside what was picked, and its pin lets go
         // when the thing changes.
-        let pick = app.state::<BubbleState>().set_thing(rect);
-        if let Some(t) = target
-            && let Some(thing) = session.follow(t.hit.id, t.level)
-        {
+        let follow = target.and_then(|t| session.follow(t.hit.id, t.level));
+        let about = target.map(|t| {
+            let (app_name, name, _) = tag(t);
+            (app_name, name)
+        });
+        let folder = std::path::Path::new(&picked.path).parent().map(|p| p.to_path_buf()).unwrap_or_default();
+        let pick = app.state::<BubbleState>().set_thing(rect, follow.clone(), about, folder);
+        if let Some(thing) = follow {
             tauri::async_runtime::spawn(crate::shell::follow(app.clone(), pick, thing));
         }
         if let Some(t) = target
