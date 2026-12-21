@@ -135,12 +135,22 @@ One chat can cover several parts of the screen. While a chat is open, press the 
 
 ## Watch live
 
-Press **Watch** in the chat to let the agent see the region as it is now, not just the frozen screenshot. The chat moves into Squint's window, which you can move aside and resize while you keep using the app underneath. Make it narrow and the sidebar folds away.
+Press **Watch** in the chat to let the agent see what you picked as it is now, not just the snap.
 
-- Each message you send carries a fresh picture of the region.
-- The agent also gets a `look` tool (Squint's own MCP server, `squint --mcp-look`), so it can check the region again after it changes something.
-- Squint keeps screen sharing on while watching, so GNOME's screen-sharing icon stays visible. Frames are saved only when the region changes, at most 4 a second.
-- Press **Watching** to stop, or close Squint's window.
+**A thing you pointed at** (with Squint's GNOME Shell extension):
+
+- The chat stays a bubble over your apps. The thing gets a pink "Live" outline and badge, drawn just outside it so they never show in what the agent sees.
+- Squint follows the thing: if it moves or scrolls, the watched box moves with it. If it goes away, watching stops and the chat says so.
+- Each message you send carries a fresh picture of the thing and, when the app describes it, its text read again.
+- The extension captures the box a few times a second, keeping only frames that changed, with no screen sharing, so GNOME's screen-sharing icon doesn't show. The Live badge is the sign that Squint is watching.
+
+**An area of the frozen screen** (without the extension):
+
+- The chat moves into Squint's window, which you can move aside and resize while you keep using the app underneath. Make it narrow and the sidebar folds away.
+- Each message you send carries a fresh picture of the area.
+- Squint keeps screen sharing on while watching, so GNOME's screen-sharing icon stays visible. Frames are saved only when the area changes, at most 4 a second.
+
+Either way the agent also gets a `look` tool (Squint's own MCP server, `squint --mcp-look`), so it can check again after it changes something. Press **Watching** to stop, or close the chat.
 
 ## Saved chats
 
