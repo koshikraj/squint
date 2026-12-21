@@ -4,6 +4,10 @@ mod chats;
 #[cfg(target_os = "linux")]
 pub mod elements;
 #[cfg(target_os = "linux")]
+mod pointing;
+#[cfg(target_os = "linux")]
+mod shell;
+#[cfg(target_os = "linux")]
 mod mcp;
 #[cfg(target_os = "linux")]
 mod live;
@@ -37,9 +41,22 @@ pub fn start_capture(app: &AppHandle) {
             *busy = true;
         }
 
-        // A new capture replaces any live view, and Squint's window must be
-        // gone before the screenshot is taken.
+        // A new capture replaces any live view.
         live::stop(&app);
+
+        // With Squint's GNOME Shell extension, the person points at things on
+        // the live screen. Without it, the screen freezes as before.
+        match pointing::start(&app).await {
+            Ok(()) => {
+                if let Ok(mut busy) = state.busy.lock() {
+                    *busy = false;
+                }
+                return;
+            }
+            Err(e) => eprintln!("squint: pointing on the live screen is off, freezing the screen instead: {e}"),
+        }
+
+        // Squint's window must be gone before the screenshot is taken.
         if windows::window_visible(&app) {
             windows::hide(&app);
             tokio::time::sleep(Duration::from_millis(180)).await;
@@ -110,6 +127,8 @@ pub fn run() {
         .manage(Agents::default())
         .manage(live::LiveState::default())
         .manage(elements::ElementsState::default())
+        .manage(pointing::PointingState::default())
+        .manage(shell::BubbleState::default())
         .setup(|app| {
             app.manage(WindowState::load(app.handle()));
             tray::create(app.handle())?;
@@ -143,8 +162,11 @@ pub fn run() {
             capture::request_capture_permission,
             elements::element_at,
             elements::element_text,
+            shell::show_bubble,
+            shell::resize_bubble,
             live::live_start,
             live::live_look,
+            live::live_watch_pick,
             live::live_stop,
             mcp::look_server,
             agent::agent_spawn,

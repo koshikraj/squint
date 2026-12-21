@@ -21,6 +21,7 @@
         "minHeight": 480,
         "visible": false,
         "decorations": true,
+        "transparent": true,
         "resizable": true,
         "center": true,
         "focus": true

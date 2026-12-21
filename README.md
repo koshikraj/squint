@@ -65,7 +65,7 @@ Squint's window opens on launch. Until Squint is set up, it opens on Settings, a
 2. **Shortcut:** pick a shortcut (Super + Shift + S by default) and choose Set shortcut. It runs `squint --capture`.
 3. **Agents:** Claude Code answers by default. To use another agent, open it in the list and choose Make default. Each agent starts an ACP adapter, for example `npx -y @agentclientprotocol/claude-agent-acp`. Open an agent to edit its command and use a different adapter, or add your own.
 
-Then press the shortcut anywhere, drag over something and ask. To click things instead of dragging, turn on Squint's GNOME Shell extension (see Click to snap below).
+Then press the shortcut anywhere, drag over something and ask. To point at things on the live screen instead, turn on Squint's GNOME Shell extension (see Point at things below).
 
 Settings is also in the chat: open the agent menu at the top of the chat and choose Settings. The tray menu has Open Squint and Settings too.
 
@@ -91,15 +91,23 @@ Each agent in Settings sits on one line that sums up its main settings, such as 
 - "Use Claude Code's defaults" (or the agent you're on) clears your changes for that agent.
 - If reading the options fails, say because the agent isn't signed in, Squint tries again when you come back to Settings. An agent that doesn't answer within 2 minutes is stopped.
 
-## Click to snap
+## Point at things
 
-With Squint's GNOME Shell extension on, the capture outlines the thing under the pointer, such as a button, a line of a test failure or a chart, and a tag says which app it's in and what it is. Click to snap it; dragging still snaps any area.
+With Squint's GNOME Shell extension on, the shortcut doesn't freeze the screen. You point at things while your apps keep running:
 
+- A pink "Squint" label follows the pointer, and the thing under it, such as a button, a line of a test failure or a chart, gets an outline and a tag naming the app and the thing.
 - Scroll up, or press ↑, to widen the outline to what holds the thing (the test failure, then the terminal, then the window). Scroll down or ↓ to narrow it again.
+- Click to snap the outlined thing, or drag over any area to snap that. Esc or a right click stops pointing, as does doing nothing for two minutes.
+- While you point, GNOME Shell holds the mouse, so clicks don't reach your apps. Afterwards the mouse is yours again.
+- The extension captures the snap itself, so there's no screen-sharing icon or shutter sound.
 - The thing's text goes to the agent along with its picture. It shows as a chip next to the snap: open it to see exactly what the agent gets, or choose Send picture only.
-- Squint finds things through each app's accessibility tree (AT-SPI) and asks the extension where each window is, since on Wayland only GNOME Shell knows. The extension answers only Squint.
-- GTK and GNOME apps describe themselves. Chrome, and apps built on it such as VS Code, only do while accessibility is on: start them with `--force-renderer-accessibility` for now. Where an app gives nothing, drag instead.
-- Without the extension, or on another desktop, the capture works as before: drag over anything.
+- The chat opens as a bubble beside the thing, joined to it by thought dots, and stays on top while you keep working in your apps. It starts as a small message box with the snap; sending grows it into the chat. The thing keeps a pink outline until it moves, changes or goes away.
+- Esc closes the bubble while it has the keyboard, and the expand button moves the chat into Squint's window. The camera button points again and adds to the same chat.
+
+Squint finds things through each app's accessibility tree (AT-SPI) and asks the extension where each window is, since on Wayland only GNOME Shell knows. The extension answers only Squint.
+
+- GTK and GNOME apps describe themselves. Chrome, and apps built on it such as VS Code, only do while accessibility is on: start them with `--force-renderer-accessibility` for now. Over an app that gives nothing, the tag says "Whole window"; drag to pick part of it.
+- Without the extension, or on another desktop, the shortcut freezes the screen as before and you drag over anything. Version 1 of the extension, before live pointing, lets you click things on the frozen screen.
 
 From a checkout, install the extension (GNOME 46 or later) and turn it on:
 
@@ -107,7 +115,7 @@ From a checkout, install the extension (GNOME 46 or later) and turn it on:
 npm run extension:install
 ```
 
-The first time, log out and back in once: GNOME Shell on Wayland only finds new extensions when it starts.
+The first time, and after each update to the extension, log out and back in once: GNOME Shell on Wayland only loads extensions when it starts.
 
 To see what Squint finds at a point on the screen, build the `element_at` example. The extension only answers a program named `squint`, so run a copy with that name:
 
@@ -127,12 +135,22 @@ One chat can cover several parts of the screen. While a chat is open, press the 
 
 ## Watch live
 
-Press **Watch** in the chat to let the agent see the region as it is now, not just the frozen screenshot. The chat moves into Squint's window, which you can move aside and resize while you keep using the app underneath. Make it narrow and the sidebar folds away.
+Press **Watch** in the chat to let the agent see what you picked as it is now, not just the snap.
 
-- Each message you send carries a fresh picture of the region.
-- The agent also gets a `look` tool (Squint's own MCP server, `squint --mcp-look`), so it can check the region again after it changes something.
-- Squint keeps screen sharing on while watching, so GNOME's screen-sharing icon stays visible. Frames are saved only when the region changes, at most 4 a second.
-- Press **Watching** to stop, or close Squint's window.
+**A thing you pointed at** (with Squint's GNOME Shell extension):
+
+- The chat stays a bubble over your apps. The thing gets a pink "Live" outline and badge, drawn just outside it so they never show in what the agent sees.
+- Squint follows the thing: if it moves or scrolls, the watched box moves with it. If it goes away, watching stops and the chat says so.
+- Each message you send carries a fresh picture of the thing and, when the app describes it, its text read again.
+- The extension captures the box a few times a second, keeping only frames that changed, with no screen sharing, so GNOME's screen-sharing icon doesn't show. The Live badge is the sign that Squint is watching.
+
+**An area of the frozen screen** (without the extension):
+
+- The chat moves into Squint's window, which you can move aside and resize while you keep using the app underneath. Make it narrow and the sidebar folds away.
+- Each message you send carries a fresh picture of the area.
+- Squint keeps screen sharing on while watching, so GNOME's screen-sharing icon stays visible. Frames are saved only when the area changes, at most 4 a second.
+
+Either way the agent also gets a `look` tool (Squint's own MCP server, `squint --mcp-look`), so it can check again after it changes something. Press **Watching** to stop, or close the chat.
 
 ## Saved chats
 
@@ -209,8 +227,9 @@ The workflow stops if the tag doesn't match the version in those three files.
 | Chat state | `src/agents/useAgentChat.ts` | Turns agent updates into the chat transcript |
 | Main page | `src/app/` | Switches between capture and app, keeps the open chat running, sidebar and screens |
 | Capture | `src/overlay/` | Frozen screenshot, drag to select, click to snap, bubble placement |
-| Click to snap | `src-tauri/src/elements.rs` | Finds the thing under a point: window positions from the extension, the thing from the app's accessibility tree |
-| GNOME Shell extension | `gnome-extension/` | Tells Squint where windows are; answers only Squint |
+| Finding things | `src-tauri/src/elements.rs` | Finds the thing under a point: window positions from the extension, the thing from the app's accessibility tree |
+| Pointing | `src-tauri/src/pointing.rs` | Runs pointing on the live screen with the extension, and snaps what's picked |
+| GNOME Shell extension | `gnome-extension/` | Draws the outline and holds the mouse while pointing, captures the picked area, tells Squint where windows are; answers only Squint |
 | Chat UI | `src/chat/` | Bubble, messages, tool chips, permission card, composer |
 | Saved chats | `src-tauri/src/chats.rs`, `src/chats/`, `src/home/` | Chat folders on disk, the open chat, saving as you go, the chat list |
 | Settings | `src/settings/` | Agents, shortcut, theme, capture permission |

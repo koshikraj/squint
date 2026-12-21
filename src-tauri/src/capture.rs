@@ -193,6 +193,45 @@ async fn grab_screen(_app: &AppHandle, _dest: &Path) -> Result<(), String> {
 /// waiting to be revealed, or the one on screen. A closed capture stays closed.
 /// Base64 PNG for an agent, shrunk so its longest edge is at most
 /// `MAX_AGENT_EDGE`.
+/// A part of the live screen picked by pointing, as the page gets it.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Picked {
+    pub path: String,
+    pub base64: String,
+    pub width: u32,
+    pub height: u32,
+    /// The text of the thing it shows, when it was picked by clicking it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub element: Option<PickedText>,
+}
+
+#[derive(Clone, Serialize)]
+pub struct PickedText {
+    pub app: String,
+    pub label: String,
+    pub text: String,
+}
+
+/// Saves a PNG of a picked part of the screen in a new capture folder.
+pub fn keep_picked(app: &AppHandle, png: &[u8]) -> Result<Picked, String> {
+    let img = image::load_from_memory_with_format(png, ImageFormat::Png)
+        .map_err(|e| format!("Couldn't read the picked area: {e}"))?;
+    let root = captures_dir(app)?;
+    prune(&root);
+    let dir = root.join(now_millis().to_string());
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let dest = dir.join("selection.png");
+    std::fs::write(&dest, png).map_err(|e| format!("Couldn't save the picked area: {e}"))?;
+    Ok(Picked {
+        path: dest.to_string_lossy().into_owned(),
+        width: img.width(),
+        height: img.height(),
+        base64: agent_png(img)?,
+        element: None,
+    })
+}
+
 pub fn agent_png(img: image::DynamicImage) -> Result<String, String> {
     let img = if img.width().max(img.height()) > MAX_AGENT_EDGE {
         img.resize(MAX_AGENT_EDGE, MAX_AGENT_EDGE, FilterType::Triangle)

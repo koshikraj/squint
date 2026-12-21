@@ -226,3 +226,24 @@
     transition: none;
   }
 }
+
+/* The chat bubble beside a picked thing: Squint's window is just the bubble,
+   see-through around it so its rounded corners and shadow show. */
+:root[data-mode="bubble"],
+:root[data-mode="bubble"] body {
+  background: transparent;
+  overflow: hidden;
+}
+
+.floating-chat {
+  display: inline-block;
+}
+
+.floating-chat .bubble {
+  position: relative;
+}
+
+.bubble[data-compact] {
+  min-height: 0;
+  padding-top: var(--s3);
+}
