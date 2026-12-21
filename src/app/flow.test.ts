@@ -20,6 +20,7 @@ describe("captureKind", () => {
   it("adds the shortcut's capture to a chat on screen", () => {
     expect(captureKind(null, "capture", home, true)).toBe("add");
     expect(captureKind(null, "app", live, true)).toBe("add");
+    expect(captureKind(null, "bubble", home, true)).toBe("add");
   });
 
   it("starts a chat from the shortcut when the open chat isn't on screen", () => {
@@ -37,8 +38,9 @@ describe("returnScreen", () => {
     expect(returnScreen("app", live)).toEqual(home);
   });
 
-  it("hides the window when it was hidden", () => {
+  it("hides the window when it was hidden or a bubble", () => {
     expect(returnScreen("hidden", settings)).toBeNull();
+    expect(returnScreen("bubble", live)).toBeNull();
   });
 
   it("keeps an earlier capture's way back", () => {

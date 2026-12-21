@@ -49,6 +49,11 @@ type Props = {
   onRemoveSnap?: (id: string) => void;
   /** Sends a snap as a picture only, without its text. */
   onDropSnapText?: (id: string) => void;
+  /**
+   * Until something is said, just the snaps and the message box, as a small
+   * box beside the picked thing; sending grows it into the chat.
+   */
+  compact?: boolean;
 };
 
 const SUGGESTIONS = ["What is this?", "Explain this", "Extract the text", "Find the bug"];
@@ -66,6 +71,31 @@ export function ChatBubble(props: Props) {
       onOpenSettings={props.onOpenSettings}
     />
   );
+
+  const compact = props.compact && items.length === 0 && status !== "thinking";
+  if (compact) {
+    return (
+      <section
+        className="bubble"
+        data-layout={props.layout}
+        data-compact
+        style={{ ...props.style, transformOrigin: props.origin }}
+        data-no-select
+        aria-label={`Ask ${agentName}`}
+      >
+        {props.snaps && props.snaps.length > 0 && (
+          <SnapTray snaps={props.snaps} onRemove={props.onRemoveSnap} onDropText={props.onDropSnapText} />
+        )}
+        <Composer
+          busy={false}
+          disabled={props.readOnly}
+          placeholder={props.placeholder ?? `Ask ${agentName} about this`}
+          onSend={props.onSend}
+          onStop={props.onStop}
+        />
+      </section>
+    );
+  }
 
   return (
     <section

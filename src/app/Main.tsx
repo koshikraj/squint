@@ -16,6 +16,7 @@ import { ChatView } from "../home/ChatView";
 import type { CaptureError } from "../settings/Settings";
 import { useSettings, useTheme } from "../settings/settings";
 import { AppShell } from "./AppShell";
+import { FloatingChat } from "./FloatingChat";
 import { captureKind, openingScreen, returnScreen, type Intent, type Mode } from "./flow";
 import type { Screen } from "./screens";
 
@@ -49,8 +50,11 @@ export function Main() {
   const latest = useRef({ mode, screen, shot, adding, live });
   latest.current = { mode, screen, shot, adding, live };
 
+  // Bumped for each thing picked on the live screen, so its bubble is shown afresh.
+  const [picks, setPicks] = useState(0);
+
   useEffect(() => {
-    document.documentElement.dataset.mode = mode === "capture" ? "capture" : "app";
+    document.documentElement.dataset.mode = mode === "hidden" ? "app" : mode;
   }, [mode]);
 
   /** Shows the app on `next`, leaving the capture behind. */
@@ -90,8 +94,8 @@ export function Main() {
     [],
   );
 
-  // A thing picked on the live screen opens in the chat in Squint's window,
-  // and the apps stay usable.
+  // A thing picked on the live screen opens a chat bubble beside it, and the
+  // apps stay usable.
   useEffect(
     () =>
       watchPointing(
@@ -111,7 +115,10 @@ export function Main() {
           }
           void now.live.begin().then(() => {
             latest.current.live.addSnap(crop, null);
-            toApp({ name: "live" });
+            returnTo.current = null;
+            setScreen({ name: "live" });
+            setPicks((n) => n + 1);
+            setMode("bubble");
           });
         },
         (error) => {
@@ -241,8 +248,11 @@ export function Main() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // In the app the chat stays open while you work elsewhere.
-      if (e.key !== "Escape" || latest.current.mode !== "capture") return;
+      // In the app the chat stays open while you work elsewhere; Esc closes
+      // a capture or a bubble.
+      if (e.key !== "Escape") return;
+      if (latest.current.mode === "bubble") return closeCapture();
+      if (latest.current.mode !== "capture") return;
       if (latest.current.adding) goBack();
       else closeCapture();
     };
@@ -322,6 +332,16 @@ export function Main() {
     onRemoveSnap: live.removeSnap,
     onDropSnapText: live.dropSnapText,
   };
+
+  if (mode === "bubble") {
+    return (
+      <FloatingChat
+        key={picks}
+        bubble={{ ...bubble, onOpenInWindow: () => toApp({ name: "live" }) }}
+        onFallback={() => toApp({ name: "live" })}
+      />
+    );
+  }
 
   if (mode === "capture" && shot) {
     return (
