@@ -178,6 +178,13 @@ pub fn show_bubble_window(app: &AppHandle, width: f64, height: f64) {
         left(was, &state);
     }
     let Some(w) = window(app) else { return };
+    // Shown again, the window would be new to GNOME, so one already showing
+    // only changes size.
+    if was == Mode::Bubble && w.is_visible().unwrap_or(false) {
+        let _ = w.set_size(LogicalSize::new(width, height));
+        let _ = w.set_focus();
+        return;
+    }
     let _ = w.hide();
     let _ = w.set_fullscreen(false);
     let _ = w.set_always_on_top(false);

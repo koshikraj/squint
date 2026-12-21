@@ -200,18 +200,20 @@ class Bubble {
         this._pid = pid;
         this._actors = [];
         this._target = null;
-        this._pending = null;
+        // Where the bubble belongs, until it's released: every window the
+        // caller shows in the meantime goes there.
+        this._wanted = null;
         // A window is only moved once it has drawn its first frame; moving
         // or raising it while it is still being set up crashes the shell.
         this._createdId = global.display.connect('window-created', (_d, w) => {
-            if (!this._pending || w.get_pid() !== this._pid)
+            if (!this._wanted || w.get_pid() !== this._pid)
                 return;
             const actor = w.get_compositor_private();
             if (!actor)
                 return;
             const id = actor.connect('first-frame', () => {
                 actor.disconnect(id);
-                if (this._pending)
+                if (this._wanted)
                     this._placeWindow(w);
             });
         });
@@ -226,23 +228,16 @@ class Bubble {
     }
 
     place(opts) {
-        this._pending = opts;
+        this._wanted = opts;
         const w = this._window();
-        // Only a window that is already showing is moved now; one that is
-        // still to appear is moved after its first frame.
+        // A window that is showing moves now; one still to appear moves after
+        // its first frame.
         if (w && w.get_compositor_private()?.visible && w.showing_on_its_workspace())
             this._placeWindow(w);
-        // A window that never shows doesn't keep the placement waiting.
-        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
-            if (this._pending === opts)
-                this._pending = null;
-            return GLib.SOURCE_REMOVE;
-        });
     }
 
     _placeWindow(w) {
-        const opts = this._pending;
-        this._pending = null;
+        const opts = this._wanted;
         const [x, y, width, height] = opts.rect;
         const thing = {x, y, width, height};
         const [ww, wh] = opts.size;
@@ -252,6 +247,7 @@ class Bubble {
         const spot = placeBubble(thing, area, ww, wh, Math.max(wh, opts.max));
         w.move_frame(true, Math.round(spot.x), Math.round(spot.y));
         w.make_above();
+
         if (opts.focus)
             Main.activateWindow(w);
         this._pin(thing, {x: spot.x, y: spot.y, width: ww, height: wh}, spot.side, w);
@@ -327,7 +323,7 @@ class Bubble {
 
     release() {
         this.clearPin();
-        this._pending = null;
+        this._wanted = null;
         this._window()?.unmake_above();
     }
 
