@@ -101,7 +101,8 @@ With Squint's GNOME Shell extension on, the shortcut doesn't freeze the screen. 
 - While you point, GNOME Shell holds the mouse, so clicks don't reach your apps. Afterwards the mouse is yours again.
 - The extension captures the snap itself, so there's no screen-sharing icon or shutter sound.
 - The thing's text goes to the agent along with its picture. It shows as a chip next to the snap: open it to see exactly what the agent gets, or choose Send picture only.
-- The snap opens in the chat in Squint's window, and your apps stay usable.
+- The chat opens as a bubble beside the thing, joined to it by thought dots, and stays on top while you keep working in your apps. It starts as a small message box with the snap; sending grows it into the chat. The thing keeps a pink outline until it moves, changes or goes away.
+- Esc closes the bubble while it has the keyboard, and the expand button moves the chat into Squint's window. The camera button points again and adds to the same chat.
 
 Squint finds things through each app's accessibility tree (AT-SPI) and asks the extension where each window is, since on Wayland only GNOME Shell knows. The extension answers only Squint.
 
