@@ -210,6 +210,9 @@ class Bubble {
         // Where the bubble belongs, until it's released: every window the
         // caller shows in the meantime goes there.
         this._wanted = null;
+        // While Squint watches the thing live, its pin stays off: it would
+        // show in the frames, and the live outline marks the thing instead.
+        this.watching = false;
         // A window is only moved once it has drawn its first frame; moving
         // or raising it while it is still being set up crashes the shell.
         this._createdId = global.display.connect('window-created', (_d, w) => {
@@ -262,7 +265,8 @@ class Bubble {
 
         if (opts.focus)
             Main.activateWindow(w);
-        this._pin(thing, {x: spot.x, y: spot.y, width: ww, height: wh}, spot.side, w);
+        if (!this.watching)
+            this._pin(thing, {x: spot.x, y: spot.y, width: ww, height: wh}, spot.side, w);
     }
 
     _pin(thing, bubble, side, own) {
@@ -680,12 +684,14 @@ class Watching {
     }
 
     show([x, y, width, height]) {
-        // 5 pixels of line and ring sit wholly outside the area.
-        this._ring.set_position(x - 5, y - 5);
-        this._ring.set_size(width + 10, height + 10);
+        // The line and ring sit wholly outside the area, rounded corners
+        // included, so frames of the area never show them.
+        const out = 7;
+        this._ring.set_position(x - out, y - out);
+        this._ring.set_size(width + out * 2, height + out * 2);
         const [, badgeHeight] = this._badge.get_preferred_height(-1);
-        const above = y - 5 - badgeHeight - 4;
-        this._badge.set_position(x - 5, above >= 0 ? above : y + height + 9);
+        const above = y - out - badgeHeight - 4;
+        this._badge.set_position(x - out, above >= 0 ? above : y + height + out + 4);
     }
 
     destroy() {
@@ -794,6 +800,10 @@ class SquintService {
         this._guard(invocation, () => {
             this._watching ??= new Watching();
             this._watching.show(options.rect.deepUnpack());
+            if (this._bubble) {
+                this._bubble.watching = true;
+                this._bubble.clearPin();
+            }
             invocation.return_value(null);
         });
     }
@@ -802,6 +812,8 @@ class SquintService {
         this._guard(invocation, () => {
             this._watching?.destroy();
             this._watching = null;
+            if (this._bubble)
+                this._bubble.watching = false;
             invocation.return_value(null);
         });
     }
