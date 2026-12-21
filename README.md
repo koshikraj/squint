@@ -103,6 +103,8 @@ With Squint's GNOME Shell extension on, the shortcut doesn't freeze the screen. 
 - The thing's text goes to the agent along with its picture. It shows as a chip next to the snap: open it to see exactly what the agent gets, or choose Send picture only.
 - The chat opens as a bubble beside the thing, joined to it by thought dots, and stays on top while you keep working in your apps. It starts as a small message box with the snap; sending grows it into the chat. The thing keeps a pink outline until it moves, changes or goes away.
 - Esc closes the bubble while it has the keyboard, and the expand button moves the chat into Squint's window. The camera button points again and adds to the same chat.
+- The outline has handles: a dot on each corner and a pill on each side. Drag one to take in more or less of the screen; clicks anywhere else still go to your apps. When you let go, the snap is taken again and the bubble moves beside the new box.
+- A resized pick is an area from then on and stays where you put it. Its text is the text inside the box: apps that say where their text sits on screen (GTK 3, Firefox, Chrome) give the lines inside it, while GTK 4 apps give all of the thing's text. Its new snap replaces one you haven't sent yet; after you've asked, it waits in the tray for your next message.
 
 Squint finds things through each app's accessibility tree (AT-SPI) and asks the extension where each window is, since on Wayland only GNOME Shell knows. The extension answers only Squint.
 
@@ -128,7 +130,7 @@ cd src-tauri && cargo build --example element_at && cp target/debug/examples/ele
 One chat can cover several parts of the screen. While a chat is open, press the camera button in its header, or the shortcut, and drag over something else. The chat stays as it is and gains the new snap.
 
 - Snaps wait above the message box and go with your next message. Remove one with its ×.
-- Dragging again on the same screen replaces a snap you haven't sent yet, so you can fix a selection.
+- Dragging again on the same screen replaces a snap you haven't sent yet, so you can fix a selection. Or drag one of the selection's handles to make it bigger or smaller; it then carries the text inside it.
 - Esc while adding goes back to the chat. A snap added from the window goes back to the window.
 - The shortcut adds to the chat on screen. To start a new chat instead, close the chat or use New capture.
 - Taking a snap stops **Watch**.
@@ -141,6 +143,7 @@ Press **Watch** in the chat to let the agent see what you picked as it is now, n
 
 - The chat stays a bubble over your apps. The thing gets a pink "Live" outline and badge, drawn just outside it so they never show in what the agent sees.
 - Squint follows the thing: if it moves or scrolls, the watched box moves with it. If it goes away, watching stops and the chat says so.
+- The Live outline has handles too. Resizing it changes what the agent sees from then on, and the box stays where you put it.
 - Each message you send carries a fresh picture of the thing and, when the app describes it, its text read again.
 - The extension captures the box a few times a second, keeping only frames that changed, with no screen sharing, so GNOME's screen-sharing icon doesn't show. The Live badge is the sign that Squint is watching.
 
