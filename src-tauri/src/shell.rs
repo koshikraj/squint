@@ -5,18 +5,22 @@
 
 use std::collections::HashMap;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use tauri::{AppHandle, Manager, State};
 use tokio::sync::OnceCell;
 use zbus::{Connection, Structure, Variant};
 
-use crate::elements::{Rect, SHELL_IFACE, SHELL_NAME, SHELL_PATH};
+use crate::elements::{Follow, Rect, SHELL_IFACE, SHELL_NAME, SHELL_PATH};
 use crate::windows;
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(3);
 
 static BUS: OnceCell<Connection> = OnceCell::const_new();
+
+/// How often a pinned thing is checked for changes.
+const FOLLOW_EVERY: Duration = Duration::from_millis(700);
 
 /// What the bubble is about and how big it is, to place it again.
 #[derive(Default)]
@@ -24,15 +28,44 @@ pub struct BubbleState {
     thing: Mutex<Option<Rect>>,
     /// Width, height and tallest height of the bubble window.
     size: Mutex<Option<(f64, f64, f64)>>,
+    /// Counts picks, so following an older one stops.
+    picks: AtomicU64,
 }
 
 impl BubbleState {
     /// The bubble is now about `thing`, on screen.
-    pub fn set_thing(&self, thing: Rect) {
+    pub fn set_thing(&self, thing: Rect) -> u64 {
         if let Ok(mut t) = self.thing.lock() {
             *t = Some(thing);
         }
+        self.picks.fetch_add(1, Ordering::SeqCst) + 1
     }
+}
+
+/// Takes the pin away when the picked thing moves, changes size, scrolls
+/// away or goes, while the bubble about it is open. (The extension already
+/// lets go when the thing's window moves.)
+pub async fn follow(app: AppHandle, pick: u64, thing: Follow) {
+    let Some(first) = thing.rect().await else { return };
+    loop {
+        tokio::time::sleep(FOLLOW_EVERY).await;
+        let state = app.state::<BubbleState>();
+        if state.picks.load(Ordering::SeqCst) != pick || !windows::showing_bubble(&app) {
+            return;
+        }
+        match thing.rect().await {
+            Some(now) if moved_little(now, first) => {}
+            _ => {
+                clear_pin().await;
+                return;
+            }
+        }
+    }
+}
+
+/// True when `a` and `b` differ by a pixel or two, as rounding does.
+fn moved_little(a: Rect, b: Rect) -> bool {
+    (a.x - b.x).abs() <= 2 && (a.y - b.y).abs() <= 2 && (a.w - b.w).abs() <= 2 && (a.h - b.h).abs() <= 2
 }
 
 async fn call<B>(method: &str, body: &B) -> Result<(), String>
@@ -125,4 +158,17 @@ pub async fn show_again(app: &AppHandle) -> bool {
     }
     windows::show_bubble_window(app, width, height);
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rounding_is_not_a_change() {
+        let a = Rect { x: 10, y: 10, w: 100, h: 40 };
+        assert!(moved_little(a, Rect { x: 11, y: 9, ..a }));
+        assert!(!moved_little(a, Rect { y: 30, ..a }));
+        assert!(!moved_little(a, Rect { w: 60, ..a }));
+    }
 }

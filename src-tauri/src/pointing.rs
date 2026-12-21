@@ -282,8 +282,14 @@ async fn pick(app: &AppHandle, conn: &Connection, session: &Session, rect: Rect,
         // The extension stops pointing first, so its outline isn't in the picture.
         let png: Vec<u8> = call(conn, "CaptureArea", &(rect.x, rect.y, rect.w, rect.h)).await?;
         let mut picked = capture::keep_picked(app, &png)?;
-        // The chat bubble goes beside what was picked.
-        app.state::<BubbleState>().set_thing(rect);
+        // The chat bubble goes beside what was picked, and its pin lets go
+        // when the thing changes.
+        let pick = app.state::<BubbleState>().set_thing(rect);
+        if let Some(t) = target
+            && let Some(thing) = session.follow(t.hit.id, t.level)
+        {
+            tauri::async_runtime::spawn(crate::shell::follow(app.clone(), pick, thing));
+        }
         if let Some(t) = target
             && let Some(text) = session.text_of(t.hit.id, t.level).await
             && !text.trim().is_empty()
