@@ -1,19 +1,21 @@
 //! The chat bubble beside the thing it's about. Squint's window becomes a
 //! small chat with no title bar, and its GNOME Shell extension moves it next
 //! to the picked thing, keeps it on top, and pins the thing with an outline
-//! and thought dots.
+//! and thought dots. The pin has handles: resizing it snaps the new box.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use tauri::{AppHandle, Manager, State};
+use futures_util::StreamExt;
+use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::OnceCell;
-use zbus::{Connection, Structure, Variant};
+use zbus::{Connection, MatchRule, MessageStream, Structure, Variant};
 
-use crate::elements::{Follow, Rect, SHELL_IFACE, SHELL_NAME, SHELL_PATH};
+use crate::capture::{self, PickedText};
+use crate::elements::{self, Follow, Rect, SHELL_IFACE, SHELL_NAME, SHELL_PATH};
 use crate::windows;
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(3);
@@ -104,15 +106,23 @@ fn moved_little(a: Rect, b: Rect) -> bool {
     (a.x - b.x).abs() <= 2 && (a.y - b.y).abs() <= 2 && (a.w - b.w).abs() <= 2 && (a.h - b.h).abs() <= 2
 }
 
+/// What a resized pick is called in its tag and its text's note.
+const AREA: &str = "Area";
+
+/// The connection Squint talks to the extension on. The extension sends the
+/// bubble's signals to this connection only.
+async fn bus() -> Result<&'static Connection, String> {
+    BUS.get_or_try_init(|| async { Connection::session().await })
+        .await
+        .map_err(|e| e.to_string())
+}
+
 async fn ask<B, R>(method: &str, body: &B) -> Result<R, String>
 where
     B: serde::Serialize + zbus::DynamicType,
     R: serde::de::DeserializeOwned + zbus::Type,
 {
-    let bus = BUS
-        .get_or_try_init(|| async { Connection::session().await })
-        .await
-        .map_err(|e| e.to_string())?;
+    let bus = bus().await?;
     let reply = tokio::time::timeout(
         CALL_TIMEOUT,
         bus.call_method(Some(SHELL_NAME), SHELL_PATH, Some(SHELL_IFACE), method, body),
@@ -209,6 +219,108 @@ pub async fn resize_bubble(
     place(&app, false).await
 }
 
+/// Who owns the extension's name now, so its signals can be told from others.
+async fn extension_owner(bus: &Connection) -> Option<String> {
+    let reply = bus
+        .call_method(
+            Some("org.freedesktop.DBus"),
+            "/org/freedesktop/DBus",
+            Some("org.freedesktop.DBus"),
+            "GetNameOwner",
+            &SHELL_NAME,
+        )
+        .await
+        .ok()?;
+    reply.body().deserialize::<String>().ok()
+}
+
+/// Hears, for as long as Squint runs, when the person resizes the pin or the
+/// watched box with its handles.
+pub async fn listen(app: AppHandle) {
+    let Ok(bus) = bus().await else { return };
+    let rule = MatchRule::builder()
+        .msg_type(zbus::message::Type::Signal)
+        .interface(SHELL_IFACE)
+        .member("Reshaped")
+        .path(SHELL_PATH)
+        .build();
+    let stream = match rule {
+        Ok(rule) => MessageStream::for_match_rule(rule, bus, None).await,
+        Err(e) => Err(e),
+    };
+    let mut stream = match stream {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("squint: can't hear the pin being resized: {e}");
+            return;
+        }
+    };
+    while let Some(msg) = stream.next().await {
+        let Ok(msg) = msg else { continue };
+        let Ok((x, y, w, h)) = msg.body().deserialize::<(i32, i32, i32, i32)>() else { continue };
+        // Only the extension itself can say so.
+        let sender = msg.header().sender().map(|s| s.to_string());
+        if sender.is_none() || sender != extension_owner(bus).await {
+            continue;
+        }
+        reshaped(&app, Rect { x, y, w, h }).await;
+    }
+}
+
+/// The person resized what was picked, which makes it an area that stays
+/// where they put it. While it's watched, live view takes the new box;
+/// otherwise the box becomes a new snap, with the text inside it. Either way
+/// the bubble moves beside it.
+async fn reshaped(app: &AppHandle, area: Rect) {
+    let state = app.state::<BubbleState>();
+    let Some(old) = state.picked() else { return };
+    let app_name = old.about.map(|a| a.0).unwrap_or_default();
+    if crate::live::reshape_watched(app, area) {
+        state.set_thing(area, None, Some((app_name, AREA.into())), old.folder);
+    } else if windows::showing_bubble(app) {
+        match snap_area(app, area, app_name).await {
+            Ok(picked) => {
+                let _ = app.emit_to(windows::MAIN, "pointing:reshaped", picked);
+            }
+            Err(e) => eprintln!("squint: couldn't snap the resized area: {e}"),
+        }
+    } else {
+        return;
+    }
+    if let Err(e) = place(app, false).await {
+        eprintln!("squint: couldn't move the bubble beside the resized area: {e}");
+    }
+}
+
+/// Snaps `area` as a new pick, with the text inside it.
+async fn snap_area(app: &AppHandle, area: Rect, app_name: String) -> Result<capture::Picked, String> {
+    // The extension hides the pin while it takes the picture.
+    let png = capture_area(area).await?;
+    let mut picked = capture::keep_picked(app, &png)?;
+    let folder = Path::new(&picked.path).parent().map(Path::to_path_buf).unwrap_or_default();
+    let found = elements::text_in_area(area).await;
+    let name = found
+        .as_ref()
+        .map(|(a, _)| a.clone())
+        .filter(|a| !a.is_empty())
+        .unwrap_or(app_name);
+    if let Some((_, text)) = found
+        && !text.trim().is_empty()
+    {
+        picked.element = Some(PickedText { app: name.clone(), label: lines_label(&text), text });
+    }
+    app.state::<BubbleState>().set_thing(area, None, Some((name, AREA.into())), folder);
+    Ok(picked)
+}
+
+/// "1 line", "9 lines": what the text chip of a resized pick says.
+fn lines_label(text: &str) -> String {
+    match text.lines().count() {
+        1 => "1 line".into(),
+        n => format!("{n} lines"),
+    }
+}
+
 /// Brings the bubble back as it was, after pointing ended without a pick.
 pub async fn show_again(app: &AppHandle) -> bool {
     let size = app.state::<BubbleState>().size.lock().ok().and_then(|s| *s);
@@ -223,6 +335,12 @@ pub async fn show_again(app: &AppHandle) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resized_picks_count_their_lines() {
+        assert_eq!(lines_label("Received: 81"), "1 line");
+        assert_eq!(lines_label("one\ntwo\n\nfour"), "4 lines");
+    }
 
     #[test]
     fn rounding_is_not_a_change() {

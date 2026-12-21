@@ -93,6 +93,11 @@ impl Rect {
         Rect { x: self.x + dx, y: self.y + dy, ..*self }
     }
 
+    /// True when all of `o` is inside this rectangle.
+    pub fn holds(&self, o: &Rect) -> bool {
+        o.x >= self.x && o.y >= self.y && o.x + o.w <= self.x + self.w && o.y + o.h <= self.y + self.h
+    }
+
     pub fn intersect(&self, o: &Rect) -> Option<Rect> {
         let x = self.x.max(o.x);
         let y = self.y.max(o.y);
@@ -226,6 +231,22 @@ impl Session {
     pub(crate) async fn text_of(&self, id: u64, level: usize) -> Option<String> {
         let node = self.lookups.get(&id)?.0.get(level)?;
         Some(read_text(&self.a11y, node).await)
+    }
+
+    /// The text inside `area` of the screen, and the app it's in: the app
+    /// under the area's middle, read from the innermost thing that holds the
+    /// whole area, keeping only what shows inside it.
+    /// `area` is relative to Squint's window, like lookups.
+    async fn text_in(&mut self, area: Rect) -> Option<(String, String)> {
+        let hit = self.element_at(area.x + area.w / 2, area.y + area.h / 2).await?;
+        let overlay = self.overlay?;
+        let (nodes, base) = self.lookups.get(&hit.id)?.clone();
+        let level = hit.levels.iter().position(|l| l.rect.holds(&area)).unwrap_or(hit.levels.len().saturating_sub(1));
+        let node = nodes.get(level)?;
+        let inside = area.moved(overlay.x - base.0, overlay.y - base.1);
+        let mut budget = Budget { nodes: MAX_TEXT_NODES, chars: MAX_TEXT_CHARS };
+        let text = gather_in(&self.a11y, node, &inside, true, &mut budget).await;
+        Some((hit.app, tidy(&text)))
     }
 
     /// A way to follow where a level found by `lookup` is on screen, after
@@ -713,6 +734,101 @@ fn gather<'a>(
     })
 }
 
+/// Like `gather`, but only what shows inside `area` (window coordinates):
+/// nodes outside it are skipped, and a text that runs past it keeps the
+/// lines inside it.
+fn gather_in<'a>(
+    conn: &'a Connection,
+    node: &'a Node,
+    area: &'a Rect,
+    top: bool,
+    budget: &'a mut Budget,
+) -> Pin<Box<dyn Future<Output = String> + Send + 'a>> {
+    Box::pin(async move {
+        if budget.nodes == 0 || budget.chars == 0 {
+            return String::new();
+        }
+        budget.nodes -= 1;
+        let (state, ext) = tokio::join!(states(conn, node), extents(conn, node));
+        if !top && state & STATE_SHOWING == 0 {
+            return String::new();
+        }
+        let Some(seen) = ext.and_then(|e| e.intersect(area)) else { return String::new() };
+        let ext = ext.unwrap_or(seen);
+        let own = text(conn, node, MAX_TEXT_CHARS).await.filter(|t| !t.trim().is_empty());
+        match own {
+            // A web page's paragraph: its children sit in its text. Those
+            // inside the area go in their places, with the text around them.
+            Some(t) if t.contains(OBJECT) => {
+                let kids = children(conn, node).await;
+                let mut kids = kids.iter();
+                let mut out = String::new();
+                for (i, part) in t.split(OBJECT).enumerate() {
+                    if i > 0
+                        && let Some(kid) = kids.next()
+                    {
+                        out.push_str(&gather_in(conn, kid, area, false, budget).await);
+                    }
+                    budget.chars = budget.chars.saturating_sub(part.chars().count());
+                    out.push_str(part);
+                }
+                out
+            }
+            Some(t) => {
+                let t = if seen == ext { t } else { lines_inside(conn, node, &seen, &t).await };
+                budget.chars = budget.chars.saturating_sub(t.chars().count());
+                t
+            }
+            None => {
+                let mut parts = Vec::new();
+                for kid in &children(conn, node).await {
+                    let part = gather_in(conn, kid, area, false, budget).await;
+                    if !part.trim().is_empty() && parts.last() != Some(&part) {
+                        parts.push(part);
+                    }
+                    if budget.nodes == 0 || budget.chars == 0 {
+                        break;
+                    }
+                }
+                if parts.is_empty() {
+                    let n = name(conn, node).await;
+                    budget.chars = budget.chars.saturating_sub(n.chars().count());
+                    n
+                } else {
+                    parts.join("\n")
+                }
+            }
+        }
+    })
+}
+
+/// The lines of a node's text that show inside `seen`: from the line at its
+/// top-left corner to the line at its bottom-right. Apps that can't say where
+/// a point falls in their text keep all of it.
+async fn lines_inside(conn: &Connection, node: &Node, seen: &Rect, text: &str) -> String {
+    let at = |x: i32, y: i32| async move {
+        call::<_, i32>(conn, &node.0, node.1.as_str(), TEXT, "GetOffsetAtPoint", &(x, y, COORD_WINDOW))
+            .await
+            .ok()
+            .and_then(|o| usize::try_from(o).ok())
+    };
+    let (start, end) = tokio::join!(at(seen.x, seen.y), at(seen.x + seen.w - 1, seen.y + seen.h - 1));
+    whole_lines(text, start, end)
+}
+
+/// The whole lines of `text` from the one holding character `start` to the
+/// one holding character `end`. Without a start it begins at the top, and
+/// without an end it runs to the bottom.
+fn whole_lines(text: &str, start: Option<usize>, end: Option<usize>) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let last = chars.len();
+    let start = start.unwrap_or(0).min(last);
+    let end = end.map(|e| e.min(last)).unwrap_or(last).max(start);
+    let from = chars[..start].iter().rposition(|c| *c == '\n').map(|i| i + 1).unwrap_or(0);
+    let to = chars[end..].iter().position(|c| *c == '\n').map(|i| end + i).unwrap_or(last);
+    chars[from..to].iter().collect()
+}
+
 /// Trims blank runs and caps the length of text sent to the agent.
 fn tidy(text: &str) -> String {
     let mut out = String::new();
@@ -774,10 +890,41 @@ pub async fn element_text(state: State<'_, ElementsState>, id: u64, level: usize
     Ok(read_text(&conn, &node).await)
 }
 
+#[derive(Serialize)]
+pub struct AreaText {
+    app: String,
+    text: String,
+}
+
+/// The text inside an area of the capture (relative to Squint's window), after
+/// the person resized a selection; None when none can be read there.
+#[tauri::command]
+pub async fn element_text_in(
+    state: State<'_, ElementsState>,
+    capture_id: String,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+) -> Result<Option<AreaText>, String> {
+    let mut guard = state.0.lock().await;
+    let Some(session) = guard.as_mut().filter(|s| s.capture_id == capture_id) else { return Ok(None) };
+    let area = Rect { x: x.round() as i32, y: y.round() as i32, w: width.round() as i32, h: height.round() as i32 };
+    let found = tokio::time::timeout(TEXT_TIMEOUT, session.text_in(area)).await.ok().flatten();
+    Ok(found.filter(|(_, t)| !t.trim().is_empty()).map(|(app, text)| AreaText { app, text }))
+}
+
 async fn read_text(conn: &Connection, node: &Node) -> String {
     let mut budget = Budget { nodes: MAX_TEXT_NODES, chars: MAX_TEXT_CHARS };
     let text = tokio::time::timeout(TEXT_TIMEOUT, gather(conn, node, true, &mut budget)).await;
     tidy(&text.unwrap_or_default())
+}
+
+/// The text inside `area` of the screen, and the app it's in. None when
+/// nothing can be read there.
+pub(crate) async fn text_in_area(area: Rect) -> Option<(String, String)> {
+    let mut session = Session::live().await.ok()?;
+    tokio::time::timeout(TEXT_TIMEOUT, session.text_in(area)).await.ok().flatten()
 }
 
 /// For trying lookups outside Squint's window: what is at `(x, y)` on the
@@ -862,6 +1009,28 @@ mod tests {
         assert_eq!(preview("\n  Received: 81\nExpected: 90"), "Received: 81");
         assert_eq!(preview("\u{FFFC} Buy now"), "Buy now");
         assert_eq!(preview(&"a".repeat(100)).chars().count(), 80);
+    }
+
+    #[test]
+    fn whole_lines_take_every_line_the_area_touches() {
+        let text = "one\ntwo three\nfour\nfive";
+        // "thr" of line two to "fo" of line three.
+        assert_eq!(whole_lines(text, Some(8), Some(15)), "two three\nfour");
+        assert_eq!(whole_lines(text, None, Some(1)), "one");
+        assert_eq!(whole_lines(text, Some(19), None), "five");
+        assert_eq!(whole_lines(text, None, None), text);
+        // An end before the start, or past the text, still gives the start's line.
+        assert_eq!(whole_lines(text, Some(5), Some(2)), "two three");
+        assert_eq!(whole_lines(text, Some(99), Some(120)), "five");
+    }
+
+    #[test]
+    fn rects_hold_what_fits_inside() {
+        let outer = r(10, 10, 100, 50);
+        assert!(outer.holds(&r(10, 10, 100, 50)));
+        assert!(outer.holds(&r(20, 20, 10, 10)));
+        assert!(!outer.holds(&r(5, 20, 10, 10)));
+        assert!(!outer.holds(&r(20, 20, 100, 10)));
     }
 
     #[test]
