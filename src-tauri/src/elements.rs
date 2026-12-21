@@ -49,6 +49,28 @@ const START_TIMEOUT: Duration = Duration::from_secs(2);
 pub(crate) const LOOKUP_TIMEOUT: Duration = Duration::from_millis(1500);
 /// On the live screen windows can move, so their list is read again this often.
 const WINDOWS_FRESH: Duration = Duration::from_millis(400);
+/// A thing found by a lookup, to check where it is later.
+#[derive(Clone)]
+pub(crate) struct Follow {
+    conn: Connection,
+    node: Node,
+    base: (i32, i32),
+}
+
+impl Follow {
+    /// Where the thing is on screen now, or None once it's gone or hidden.
+    pub(crate) async fn rect(&self) -> Option<Rect> {
+        let (state, ext) = tokio::join!(states(&self.conn, &self.node), extents(&self.conn, &self.node));
+        let ext = ext.filter(|e| e.w > 0 && e.h > 0)?;
+        (state & STATE_SHOWING != 0).then(|| ext.moved(self.base.0, self.base.1))
+    }
+
+    /// The thing's text as it is now.
+    pub(crate) async fn text(&self) -> String {
+        read_text(&self.conn, &self.node).await
+    }
+}
+
 /// The whole screen, for lookups in screen coordinates.
 const SCREEN: Rect = Rect { x: 0, y: 0, w: 1 << 20, h: 1 << 20 };
 const TEXT_TIMEOUT: Duration = Duration::from_secs(4);
@@ -148,8 +170,9 @@ pub struct Session {
     /// Each app on the accessibility bus and its process.
     apps: Option<Vec<(Node, Option<u32>)>>,
     frames: HashMap<u64, Option<Frame>>,
-    /// For each lookup, the node behind each level, to read its text later.
-    lookups: HashMap<u64, Vec<Node>>,
+    /// For each lookup, the node behind each level, to read its text later,
+    /// and where the node's window coordinates start on screen.
+    lookups: HashMap<u64, (Vec<Node>, (i32, i32))>,
     next_id: u64,
     /// When the window list was read, on the live screen; None when frozen.
     read_at: Option<Instant>,
@@ -201,8 +224,15 @@ impl Session {
 
     /// The text of a level found by `lookup`.
     pub(crate) async fn text_of(&self, id: u64, level: usize) -> Option<String> {
-        let node = self.lookups.get(&id)?.get(level)?;
+        let node = self.lookups.get(&id)?.0.get(level)?;
         Some(read_text(&self.a11y, node).await)
+    }
+
+    /// A way to follow where a level found by `lookup` is on screen, after
+    /// the session is gone.
+    pub(crate) fn follow(&self, id: u64, level: usize) -> Option<Follow> {
+        let (nodes, base) = self.lookups.get(&id)?;
+        Some(Follow { conn: self.a11y.clone(), node: nodes.get(level)?.clone(), base: *base })
     }
 
     /// Reads the window list again if it's stale, and forgets where moved
@@ -252,8 +282,10 @@ impl Session {
         let id = self.next_id;
         self.next_id += 1;
         self.lookups.retain(|k, _| *k + LOOKUPS_KEPT > id);
-        self.lookups
-            .insert(id, groups.iter().map(|g| g.nodes.last().cloned().expect("groups aren't empty")).collect());
+        self.lookups.insert(
+            id,
+            (groups.iter().map(|g| g.nodes.last().cloned().expect("groups aren't empty")).collect(), frame.base),
+        );
         let mut levels: Vec<Level> = groups
             .iter()
             .zip(described)
@@ -736,7 +768,7 @@ pub async fn element_text(state: State<'_, ElementsState>, id: u64, level: usize
     let (conn, node) = {
         let guard = state.0.lock().await;
         let session = guard.as_ref().ok_or("No capture is open")?;
-        let node = session.lookups.get(&id).and_then(|l| l.get(level)).ok_or("That thing is gone")?;
+        let node = session.lookups.get(&id).and_then(|l| l.0.get(level)).ok_or("That thing is gone")?;
         (session.a11y.clone(), node.clone())
     };
     Ok(read_text(&conn, &node).await)
@@ -753,7 +785,7 @@ async fn read_text(conn: &Connection, node: &Node) -> String {
 pub async fn probe(x: i32, y: i32) -> Result<Option<(Hit, String)>, String> {
     let mut session = Session::start("probe".into(), Some(SCREEN)).await?;
     let Some(hit) = session.element_at(x, y).await else { return Ok(None) };
-    let node = session.lookups[&hit.id][0].clone();
+    let node = session.lookups[&hit.id].0[0].clone();
     let text = read_text(&session.a11y, &node).await;
     Ok(Some((hit, text)))
 }

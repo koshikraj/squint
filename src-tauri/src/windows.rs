@@ -6,9 +6,10 @@ use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalSize, WebviewWindo
 use crate::capture::CaptureState;
 
 /// Squint's one window. It is either the capture, a fullscreen layer with the
-/// frozen screen and the floating chat, or the app, a normal window with the
-/// sidebar, chats and settings. Both are the same page, so a chat can move
-/// from one to the other without restarting its agent.
+/// frozen screen and the floating chat; the bubble, a small chat with no
+/// title bar that GNOME Shell keeps beside the thing it's about; or the app,
+/// a normal window with the sidebar, chats and settings. All are the same
+/// page, so a chat can move between them without restarting its agent.
 pub const MAIN: &str = "main";
 
 const MIN_APP: Size = Size { width: 560.0, height: 480.0 };
@@ -19,6 +20,7 @@ enum Mode {
     #[default]
     Hidden,
     Capture,
+    Bubble,
     App,
 }
 
@@ -42,6 +44,9 @@ pub struct WindowState {
     size: Mutex<Option<Size>>,
     /// Where the app should open, until the page picks it up.
     open: Mutex<Option<OpenRequest>>,
+    /// The app window was maximized when it last turned into the bubble or
+    /// the capture, so it comes back maximized.
+    maximized: Mutex<bool>,
     file: Option<PathBuf>,
 }
 
@@ -103,10 +108,11 @@ fn window(app: &AppHandle) -> Option<WebviewWindow> {
 /// frameless resize handler would take clicks at the screen edges.)
 pub fn show_capture_window(app: &AppHandle) {
     let state = app.state::<WindowState>();
-    if state.set_mode(Mode::Capture) == Mode::App {
-        state.save();
-    }
+    let was = state.set_mode(Mode::Capture);
+    left(was, &state);
     if let Some(w) = window(app) {
+        keep_maximized(was, &w, &state);
+        let _ = w.set_decorations(true);
         // GNOME won't fullscreen a fixed-size window that isn't already
         // screen-sized, so the window must stay resizable. Undo the app's
         // minimum size too.
@@ -131,11 +137,13 @@ pub fn show_app_window(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
+    left(was, &state);
     // A window leaving fullscreen keeps its fullscreen spot: the top-left
     // corner, partly under GNOME's top bar. Hidden and shown again, it is
     // placed like a new window instead.
     let _ = w.hide();
     let _ = w.set_fullscreen(false);
+    let _ = w.set_decorations(true);
     let _ = w.set_always_on_top(false);
     let _ = w.set_skip_taskbar(false);
     let _ = w.set_min_size(Some(LogicalSize::new(MIN_APP.width, MIN_APP.height)));
@@ -143,17 +151,82 @@ pub fn show_app_window(app: &AppHandle) {
     let _ = w.set_size(LogicalSize::new(size.width, size.height));
     let _ = w.set_title("Squint");
     let _ = w.show();
+    if state.maximized.lock().map(|m| *m).unwrap_or(false) {
+        let _ = w.maximize();
+    }
     let _ = w.set_focus();
+}
+
+/// Leaving the app, remembers whether it was maximized, so it comes back so.
+fn keep_maximized(was: Mode, w: &WebviewWindow, state: &WindowState) {
+    if was == Mode::App
+        && let Ok(mut m) = state.maximized.lock()
+    {
+        *m = w.is_maximized().unwrap_or(false);
+    }
 }
 
 pub fn hide(app: &AppHandle) {
     let state = app.state::<WindowState>();
-    if state.set_mode(Mode::Hidden) == Mode::App {
-        state.save();
-    }
+    left(state.set_mode(Mode::Hidden), &state);
     if let Some(w) = window(app) {
         let _ = w.hide();
     }
+}
+
+/// Leaving the app keeps its size; leaving the bubble takes its pin away.
+fn left(mode: Mode, state: &WindowState) {
+    match mode {
+        Mode::App => state.save(),
+        #[cfg(target_os = "linux")]
+        Mode::Bubble => {
+            tauri::async_runtime::spawn(crate::shell::release());
+        }
+        _ => {}
+    }
+}
+
+/// Shows the chat as a small bubble with no title bar, `width` by `height`.
+/// GNOME Shell's extension places it beside the thing it's about.
+pub fn show_bubble_window(app: &AppHandle, width: f64, height: f64) {
+    let state = app.state::<WindowState>();
+    let was = state.set_mode(Mode::Bubble);
+    if was != Mode::Bubble {
+        left(was, &state);
+    }
+    let Some(w) = window(app) else { return };
+    keep_maximized(was, &w, &state);
+    // Shown again, the window would be new to GNOME, so one already showing
+    // only changes size.
+    if was == Mode::Bubble && w.is_visible().unwrap_or(false) {
+        let _ = w.set_size(LogicalSize::new(width, height));
+        let _ = w.set_focus();
+        return;
+    }
+    let _ = w.hide();
+    // A maximized window ignores its size and can't be moved beside the thing.
+    let _ = w.unmaximize();
+    let _ = w.set_fullscreen(false);
+    let _ = w.set_always_on_top(false);
+    let _ = w.set_decorations(false);
+    let _ = w.set_min_size(None::<LogicalSize<f64>>);
+    let _ = w.set_skip_taskbar(true);
+    let _ = w.set_size(LogicalSize::new(width, height));
+    let _ = w.set_title("Squint chat");
+    let _ = w.show();
+    let _ = w.set_focus();
+}
+
+/// The bubble grew or shrank with what's in it.
+pub fn resize_bubble_window(app: &AppHandle, width: f64, height: f64) {
+    if let Some(w) = window(app) {
+        let _ = w.set_size(LogicalSize::new(width, height));
+    }
+}
+
+/// True while the window is the chat bubble.
+pub fn showing_bubble(app: &AppHandle) -> bool {
+    app.state::<WindowState>().mode() == Mode::Bubble && window_visible(app)
 }
 
 pub fn window_visible(app: &AppHandle) -> bool {

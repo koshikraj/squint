@@ -13,6 +13,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use zbus::{Connection, Message, MessageStream, OwnedVariant, Structure, Variant};
 
 use crate::capture::{self, Picked, PickedText};
+use crate::shell::BubbleState;
 use crate::elements::{Hit, LOOKUP_TIMEOUT, Rect, SHELL_IFACE, SHELL_NAME, SHELL_PATH, Session};
 use crate::windows;
 
@@ -131,18 +132,32 @@ pub async fn start(app: &AppHandle) -> Result<(), String> {
     call::<_, ()>(&conn, "StartPointing", &options).await?;
 
     // Squint's window gets out of the way, and comes back if nothing is picked.
-    let was_visible = windows::window_visible(app);
-    if was_visible {
+    let was = if windows::showing_bubble(app) {
+        Was::Bubble
+    } else if windows::window_visible(app) {
+        Was::App
+    } else {
+        Was::Hidden
+    };
+    if was != Was::Hidden {
         windows::hide(app);
     }
     let state = app.state::<PointingState>();
-    let task = tauri::async_runtime::spawn(run(app.clone(), conn, stream, owner, session, was_visible));
+    let task = tauri::async_runtime::spawn(run(app.clone(), conn, stream, owner, session, was));
     if let Ok(mut running) = state.0.lock()
         && let Some(old) = running.replace(task.inner().abort_handle())
     {
         old.abort();
     }
     Ok(())
+}
+
+/// How Squint's window was before pointing, to bring it back if nothing is picked.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Was {
+    Hidden,
+    App,
+    Bubble,
 }
 
 /// What a signal from the extension says.
@@ -182,7 +197,7 @@ async fn run(
     mut stream: MessageStream,
     owner: String,
     mut session: Session,
-    was_visible: bool,
+    was: Was,
 ) {
     let mut target: Option<Target> = None;
     let mut waiting: Option<Event> = None;
@@ -241,7 +256,7 @@ async fn run(
     }
     // Esc, a timeout, or the extension went away.
     let _ = call::<_, ()>(&conn, "StopPointing", &()).await;
-    stopped(&app, was_visible, None);
+    stopped(&app, was, None).await;
 }
 
 /// Tells the extension what to outline, or to clear the outline.
@@ -267,6 +282,18 @@ async fn pick(app: &AppHandle, conn: &Connection, session: &Session, rect: Rect,
         // The extension stops pointing first, so its outline isn't in the picture.
         let png: Vec<u8> = call(conn, "CaptureArea", &(rect.x, rect.y, rect.w, rect.h)).await?;
         let mut picked = capture::keep_picked(app, &png)?;
+        // The chat bubble goes beside what was picked, and its pin lets go
+        // when the thing changes.
+        let follow = target.and_then(|t| session.follow(t.hit.id, t.level));
+        let about = target.map(|t| {
+            let (app_name, name, _) = tag(t);
+            (app_name, name)
+        });
+        let folder = std::path::Path::new(&picked.path).parent().map(|p| p.to_path_buf()).unwrap_or_default();
+        let pick = app.state::<BubbleState>().set_thing(rect, follow.clone(), about, folder);
+        if let Some(thing) = follow {
+            tauri::async_runtime::spawn(crate::shell::follow(app.clone(), pick, thing));
+        }
         if let Some(t) = target
             && let Some(text) = session.text_of(t.hit.id, t.level).await
             && !text.trim().is_empty()
@@ -284,15 +311,17 @@ async fn pick(app: &AppHandle, conn: &Connection, session: &Session, rect: Rect,
         Err(e) => {
             eprintln!("squint: couldn't snap the picked area: {e}");
             let _ = call::<_, ()>(conn, "StopPointing", &()).await;
-            stopped(app, true, Some(e));
+            stopped(app, Was::App, Some(e)).await;
         }
     }
 }
 
-/// Pointing ended without a snap: Squint's window comes back if it was open.
-fn stopped(app: &AppHandle, was_visible: bool, error: Option<String>) {
-    if was_visible {
-        windows::show_app_window(app);
+/// Pointing ended without a snap: Squint's window comes back as it was.
+async fn stopped(app: &AppHandle, was: Was, error: Option<String>) {
+    match was {
+        Was::Bubble if crate::shell::show_again(app).await => {}
+        Was::Bubble | Was::App => windows::show_app_window(app),
+        Was::Hidden => {}
     }
     let _ = app.emit_to(windows::MAIN, "pointing:stopped", error);
 }

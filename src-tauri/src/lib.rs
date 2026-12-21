@@ -6,6 +6,8 @@ pub mod elements;
 #[cfg(target_os = "linux")]
 mod pointing;
 #[cfg(target_os = "linux")]
+mod shell;
+#[cfg(target_os = "linux")]
 mod mcp;
 #[cfg(target_os = "linux")]
 mod live;
@@ -126,6 +128,7 @@ pub fn run() {
         .manage(live::LiveState::default())
         .manage(elements::ElementsState::default())
         .manage(pointing::PointingState::default())
+        .manage(shell::BubbleState::default())
         .setup(|app| {
             app.manage(WindowState::load(app.handle()));
             tray::create(app.handle())?;
@@ -159,8 +162,11 @@ pub fn run() {
             capture::request_capture_permission,
             elements::element_at,
             elements::element_text,
+            shell::show_bubble,
+            shell::resize_bubble,
             live::live_start,
             live::live_look,
+            live::live_watch_pick,
             live::live_stop,
             mcp::look_server,
             agent::agent_spawn,

@@ -83,6 +83,19 @@ describe("buildPrompt", () => {
     });
   });
 
+  it("sends a watched thing's fresh text after the live picture", () => {
+    const live = {
+      path: "/cache/live-1.png",
+      base64: "AAAA",
+      takenAt: 0,
+      text: { app: "Terminal", label: "tests", text: "PASS" },
+    };
+    const parts = buildPrompt("now?", { live, snaps: [], followUp: true, images: true });
+    expect(parts.map((p) => p.type)).toEqual(["image", "file", "text", "text"]);
+    const note = parts[2].type === "text" ? parts[2].text : "";
+    expect(note).toMatch(/^The text of what the image shows as of .+ \(Terminal · tests\):\n```\nPASS\n```$/);
+  });
+
   it("fences picked text past any backticks in it", () => {
     const note = elementNote({ app: "Code", label: "README.md", text: "```js\nhi\n```" }, 2);
     expect(note).toBe("The text of what image 2 shows (Code · README.md):\n````\n```js\nhi\n```\n````");
