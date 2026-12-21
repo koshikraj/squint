@@ -95,6 +95,7 @@ The bubble is 380px wide and at most 70% of the screen tall. It goes to the righ
 - **Hint pill:** paper pill at top center. Disappears once you start dragging.
 - **Selection:** 2px dashed `--pop` outline with a 1px white outer ring, so it shows on dark and light content. Size label (`640 × 320`) in a small pill below it while dragging.
 - **Click to snap:** the thing under the pointer gets a 2px solid `--pop` outline with the same white ring, and stays bright while the rest dims. A paper pill above it names the app (in a `--pop` pill) and the thing. Scrolling widens the outline to what holds the thing; the hint pill adds "Scroll to widen".
+- **Pointing on the live screen:** drawn by the GNOME Shell extension over every window, nothing dimmed. The thing under the pointer gets a 3px `--pop` outline inside a white ring, easing from thing to thing in 120ms, with the same app-and-thing tag. A small `--pop` "Squint" pill follows the pointer, and a paper hint pill at the top of the screen says "Click a thing or drag over an area · Scroll to widen · Esc to stop".
 - **Snap text chip:** a `--mist` pill beside a snap's thumbnail with a pink "T" and the thing's name. Opening it shows the exact text going to the agent and a Send picture only button.
 - **Agent switcher:** pill with the mascot and agent name; opens a short list.
 - **Messages:** agent text sits directly on paper (long answers read better without a box). Your messages are `--pop-tint` pills aligned right.
