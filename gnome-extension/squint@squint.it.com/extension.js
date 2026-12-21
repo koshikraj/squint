@@ -245,6 +245,11 @@ class Bubble {
             new Mtk.Rectangle({x, y, width: Math.max(1, width), height: Math.max(1, height)}));
         const area = Main.layoutManager.getWorkAreaForMonitor(monitor >= 0 ? monitor : 0);
         const spot = placeBubble(thing, area, ww, wh, Math.max(wh, opts.max));
+        // A maximized or fullscreen window can't be moved beside the thing.
+        if (w.is_fullscreen())
+            w.unmake_fullscreen();
+        if (w.maximized_horizontally || w.maximized_vertically)
+            w.unmaximize(Meta.MaximizeFlags.BOTH);
         w.move_frame(true, Math.round(spot.x), Math.round(spot.y));
         w.make_above();
 

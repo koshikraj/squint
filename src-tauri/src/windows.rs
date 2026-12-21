@@ -44,6 +44,9 @@ pub struct WindowState {
     size: Mutex<Option<Size>>,
     /// Where the app should open, until the page picks it up.
     open: Mutex<Option<OpenRequest>>,
+    /// The app window was maximized when it last turned into the bubble or
+    /// the capture, so it comes back maximized.
+    maximized: Mutex<bool>,
     file: Option<PathBuf>,
 }
 
@@ -105,8 +108,10 @@ fn window(app: &AppHandle) -> Option<WebviewWindow> {
 /// frameless resize handler would take clicks at the screen edges.)
 pub fn show_capture_window(app: &AppHandle) {
     let state = app.state::<WindowState>();
-    left(state.set_mode(Mode::Capture), &state);
+    let was = state.set_mode(Mode::Capture);
+    left(was, &state);
     if let Some(w) = window(app) {
+        keep_maximized(was, &w, &state);
         let _ = w.set_decorations(true);
         // GNOME won't fullscreen a fixed-size window that isn't already
         // screen-sized, so the window must stay resizable. Undo the app's
@@ -146,7 +151,19 @@ pub fn show_app_window(app: &AppHandle) {
     let _ = w.set_size(LogicalSize::new(size.width, size.height));
     let _ = w.set_title("Squint");
     let _ = w.show();
+    if state.maximized.lock().map(|m| *m).unwrap_or(false) {
+        let _ = w.maximize();
+    }
     let _ = w.set_focus();
+}
+
+/// Leaving the app, remembers whether it was maximized, so it comes back so.
+fn keep_maximized(was: Mode, w: &WebviewWindow, state: &WindowState) {
+    if was == Mode::App
+        && let Ok(mut m) = state.maximized.lock()
+    {
+        *m = w.is_maximized().unwrap_or(false);
+    }
 }
 
 pub fn hide(app: &AppHandle) {
@@ -178,6 +195,7 @@ pub fn show_bubble_window(app: &AppHandle, width: f64, height: f64) {
         left(was, &state);
     }
     let Some(w) = window(app) else { return };
+    keep_maximized(was, &w, &state);
     // Shown again, the window would be new to GNOME, so one already showing
     // only changes size.
     if was == Mode::Bubble && w.is_visible().unwrap_or(false) {
@@ -186,6 +204,8 @@ pub fn show_bubble_window(app: &AppHandle, width: f64, height: f64) {
         return;
     }
     let _ = w.hide();
+    // A maximized window ignores its size and can't be moved beside the thing.
+    let _ = w.unmaximize();
     let _ = w.set_fullscreen(false);
     let _ = w.set_always_on_top(false);
     let _ = w.set_decorations(false);
