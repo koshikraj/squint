@@ -15,7 +15,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 const BUS_NAME = 'dev.squint.app.Shell';
 const OBJECT_PATH = '/dev/squint/app/Shell';
 const IFACE_NAME = 'dev.squint.app.Shell1';
-const VERSION = 5;
+const VERSION = 6;
 
 const IFACE = `
 <node>
@@ -47,8 +47,10 @@ const IFACE = `
     <!-- Places the caller's window beside a thing on screen and keeps it
          on top, pinning the thing with an outline and thought dots.
          Options: "rect" (iiii) the thing, "size" (ii) the window,
-         "max" (i) its tallest height, "focus" (b). If the window isn't on
-         screen yet, it is placed as it appears. -->
+         "max" (i) its tallest height, "focus" (b), "fresh" (b). Once the
+         person moves or resizes the window it stays where they put it,
+         until a fresh placement. If the window isn't on screen yet, it is
+         placed as it appears. -->
     <method name="PlaceBubble">
       <arg type="a{sv}" direction="in" name="options"/>
     </method>
@@ -89,6 +91,11 @@ const IFACE = `
       <arg type="i" name="y"/>
       <arg type="i" name="width"/>
       <arg type="i" name="height"/>
+    </signal>
+    <!-- Which side of the thing the bubble is on: "right", "bottom",
+         "left", "top", or "inside" when it overlaps the thing. -->
+    <signal name="Placed">
+      <arg type="s" name="side"/>
     </signal>
     <property name="Version" type="u" access="read"/>
   </interface>
@@ -176,6 +183,21 @@ function placeBubble(thing, area, width, height, max, gap = 56, margin = 16) {
         y: cy > area.y + area.height / 2 ? area.y + margin : Math.max(area.y + margin, maxY),
         side: 'inside',
     };
+}
+
+/**
+ * Which side of the thing a bubble the person put somewhere sits on: the one
+ * with the widest gap, or "inside" when it overlaps the thing.
+ */
+function sideOf(thing, bubble) {
+    const gaps = [
+        ['right', bubble.x - (thing.x + thing.width)],
+        ['left', thing.x - (bubble.x + bubble.width)],
+        ['bottom', bubble.y - (thing.y + thing.height)],
+        ['top', thing.y - (bubble.y + bubble.height)],
+    ];
+    const [side, gap] = gaps.reduce((a, b) => (b[1] > a[1] ? b : a));
+    return gap > 0 ? side : 'inside';
 }
 
 /** Three thought dots from the thing's edge to the bubble, growing toward it. */
@@ -421,10 +443,29 @@ class Bubble {
         // While Squint watches the thing live, its pin stays off: it would
         // show in the frames, and the live outline marks the thing instead.
         this.watching = false;
+        // Once the person moves or resizes the bubble, it stays where they
+        // put it until it's placed afresh beside a new pick.
+        this._moved = false;
+        // Hides the thought dots while the person drags the bubble around,
+        // and points them at wherever it ends up.
+        this._grabIds = [
+            global.display.connect('grab-op-begin', (_d, w) => {
+                if (this._ours(w))
+                    this._dots.forEach(dot => dot.hide());
+            }),
+            global.display.connect('grab-op-end', (_d, w) => {
+                if (!this._ours(w) || !this._wanted)
+                    return;
+                this._moved = true;
+                const f = w.get_frame_rect();
+                this._wanted.size = [f.width, f.height];
+                this._placeWindow(w);
+            }),
+        ];
         // A window is only moved once it has drawn its first frame; moving
         // or raising it while it is still being set up crashes the shell.
         this._createdId = global.display.connect('window-created', (_d, w) => {
-            if (!this._wanted || w.get_pid() !== this._pid)
+            if (!this._wanted || !this._ours(w))
                 return;
             const actor = w.get_compositor_private();
             if (!actor)
@@ -442,11 +483,18 @@ class Bubble {
     _window() {
         return global.get_window_actors()
             .map(a => a.meta_window)
-            .find(w => w && w.get_pid() === this._pid && !w.minimized);
+            .find(w => this._ours(w) && !w.minimized);
+    }
+
+    /** The caller's own window: not one of its tooltips or menus. */
+    _ours(w) {
+        return w?.get_pid() === this._pid && w.get_window_type() === Meta.WindowType.NORMAL;
     }
 
     place(opts) {
         this._wanted = opts;
+        if (opts.fresh)
+            this._moved = false;
         const w = this._window();
         // A window that is showing moves now; one still to appear moves after
         // its first frame.
@@ -459,22 +507,34 @@ class Bubble {
         const [x, y, width, height] = opts.rect;
         const thing = {x, y, width, height};
         const [ww, wh] = opts.size;
-        const monitor = global.display.get_monitor_index_for_rect(
-            new Mtk.Rectangle({x, y, width: Math.max(1, width), height: Math.max(1, height)}));
-        const area = Main.layoutManager.getWorkAreaForMonitor(monitor >= 0 ? monitor : 0);
-        const spot = placeBubble(thing, area, ww, wh, Math.max(wh, opts.max));
-        // A maximized or fullscreen window can't be moved beside the thing.
-        if (w.is_fullscreen())
-            w.unmake_fullscreen();
-        if (w.maximized_horizontally || w.maximized_vertically)
-            w.unmaximize(Meta.MaximizeFlags.BOTH);
-        w.move_frame(true, Math.round(spot.x), Math.round(spot.y));
+        let bubble, side;
+        if (this._moved) {
+            // Where the person put it; it may still be taking its new size.
+            const f = w.get_frame_rect();
+            bubble = {x: f.x, y: f.y, width: ww, height: wh};
+            side = sideOf(thing, bubble);
+        } else {
+            const monitor = global.display.get_monitor_index_for_rect(
+                new Mtk.Rectangle({x, y, width: Math.max(1, width), height: Math.max(1, height)}));
+            const area = Main.layoutManager.getWorkAreaForMonitor(monitor >= 0 ? monitor : 0);
+            const spot = placeBubble(thing, area, ww, wh, Math.max(wh, opts.max));
+            // A maximized or fullscreen window can't be moved beside the thing.
+            if (w.is_fullscreen())
+                w.unmake_fullscreen();
+            if (w.maximized_horizontally || w.maximized_vertically)
+                w.unmaximize(Meta.MaximizeFlags.BOTH);
+            w.move_frame(true, Math.round(spot.x), Math.round(spot.y));
+            bubble = {x: spot.x, y: spot.y, width: ww, height: wh};
+            side = spot.side;
+        }
         w.make_above();
 
         if (opts.focus)
             Main.activateWindow(w);
         if (!this.watching)
-            this._pin(thing, {x: spot.x, y: spot.y, width: ww, height: wh}, spot.side, w);
+            this._pin(thing, bubble, side, w);
+        if (this.owner)
+            emitTo(this.owner, 'Placed', '(s)', [side]);
     }
 
     _pin(thing, bubble, side, own) {
@@ -580,6 +640,7 @@ class Bubble {
     release() {
         this.clearPin();
         this._wanted = null;
+        this._moved = false;
         this._window()?.unmake_above();
     }
 
@@ -587,6 +648,8 @@ class Bubble {
         this.clearPin();
         global.display.disconnect(this._createdId);
         global.display.disconnect(this._restackId);
+        for (const id of this._grabIds)
+            global.display.disconnect(id);
     }
 }
 
@@ -1039,6 +1102,7 @@ class SquintService {
                 size: options.size.deepUnpack(),
                 max: options.max?.deepUnpack() ?? 0,
                 focus: options.focus?.deepUnpack() ?? false,
+                fresh: options.fresh?.deepUnpack() ?? false,
             });
             invocation.return_value(null);
         });
