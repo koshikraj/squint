@@ -156,8 +156,10 @@ pub(crate) async fn hide_watching() {
     let _ = call("HideWatching", &()).await;
 }
 
-/// Asks the extension to put the bubble beside its thing.
-async fn place(app: &AppHandle, focus: bool) -> Result<(), String> {
+/// Asks the extension to put the bubble beside its thing. Once the person
+/// has moved or resized the bubble, it stays where they put it, unless this
+/// is a `fresh` placement for a new pick.
+async fn place(app: &AppHandle, focus: bool, fresh: bool) -> Result<(), String> {
     let state = app.state::<BubbleState>();
     let thing = state.thing.lock().ok().and_then(|t| *t).ok_or("Nothing is picked")?;
     let (width, height, max) = state.size.lock().ok().and_then(|s| *s).ok_or("The bubble has no size yet")?;
@@ -166,6 +168,7 @@ async fn place(app: &AppHandle, focus: bool) -> Result<(), String> {
         ("size", Variant::from(Structure::from((width.round() as i32, height.round() as i32)))),
         ("max", Variant::from(max.round() as i32)),
         ("focus", Variant::from(focus)),
+        ("fresh", Variant::from(fresh)),
     ]);
     call("PlaceBubble", &options).await
 }
@@ -195,7 +198,7 @@ pub async fn show_bubble(
         *size = Some((width, height, max_height));
     }
     // The extension places the window as it appears, so it doesn't jump.
-    place(&app, true).await?;
+    place(&app, true, true).await?;
     windows::show_bubble_window(&app, width, height);
     Ok(())
 }
@@ -216,7 +219,72 @@ pub async fn resize_bubble(
         return Ok(());
     }
     windows::resize_bubble_window(&app, width, height);
-    place(&app, false).await
+    place(&app, false, false).await
+}
+
+/// The person resized the bubble with its grip: the window already has the
+/// size, so it's only kept for placing the bubble again.
+#[tauri::command]
+pub fn bubble_sized(state: State<'_, BubbleState>, width: f64, height: f64) {
+    if let Ok(mut size) = state.size.lock() {
+        *size = Some((width, height, height));
+    }
+}
+
+/// Lets GNOME move the bubble with the pointer, or resize it from its grip's
+/// `corner` ("se" or "sw") no smaller than `min_width` by `min_height`.
+#[tauri::command]
+pub fn bubble_drag(
+    app: AppHandle,
+    corner: Option<String>,
+    min_width: Option<f64>,
+    min_height: Option<f64>,
+) -> Result<(), String> {
+    use gtk::gdk::WindowEdge;
+    let w = windows::window(&app).ok_or("Squint's window is gone")?;
+    let edge = match corner.as_deref() {
+        None => None,
+        Some("sw") => Some(WindowEdge::SouthWest),
+        Some(_) => Some(WindowEdge::SouthEast),
+    };
+    if let (Some(width), Some(height)) = (min_width, min_height) {
+        let _ = w.set_min_size(Some(tauri::LogicalSize::new(width, height)));
+    }
+    w.with_webview(move |webview| {
+        use gtk::prelude::*;
+        let view: gtk::Widget = webview.inner().upcast();
+        let Some(window) = view.toplevel().and_then(|t| t.downcast::<gtk::Window>().ok()) else { return };
+        let Some(pointer) = WidgetExt::display(&view).default_seat().and_then(|s| s.pointer()) else { return };
+        let (_, x, y) = pointer.position();
+        match edge {
+            Some(edge) => window.begin_resize_drag(edge, 1, x, y, 0),
+            None => window.begin_move_drag(1, x, y, 0),
+        }
+        release_button(&view, &pointer);
+    })
+    .map_err(|e| e.to_string())
+}
+
+/// GNOME keeps the release of the button that started a drag, so the page
+/// would think it's still held and ignore the next click. This tells it the
+/// button is up.
+fn release_button(view: &gtk::Widget, pointer: &gtk::gdk::Device) {
+    use gtk::glib::translate::{ToGlibPtr, ToGlibPtrMut};
+    use gtk::prelude::*;
+    let Some(gdk_window) = view.window() else { return };
+    let mut event = gtk::gdk::Event::new(gtk::gdk::EventType::ButtonRelease);
+    event.set_device(Some(pointer));
+    // SAFETY: a button-release event is a GdkEventButton. Its window takes a
+    // reference of its own, which freeing the event gives back.
+    unsafe {
+        let raw: *mut gtk::gdk::ffi::GdkEvent = event.to_glib_none_mut().0;
+        let button = &mut (*raw).button;
+        button.window = gdk_window.to_glib_full();
+        button.send_event = 1;
+        button.button = 1;
+        button.state = gtk::gdk::ffi::GDK_BUTTON1_MASK;
+        gtk::ffi::gtk_main_do_event(raw);
+    }
 }
 
 /// Who owns the extension's name now, so its signals can be told from others.
@@ -235,13 +303,12 @@ async fn extension_owner(bus: &Connection) -> Option<String> {
 }
 
 /// Hears, for as long as Squint runs, when the person resizes the pin or the
-/// watched box with its handles.
+/// watched box with its handles, and which side of its thing the bubble is on.
 pub async fn listen(app: AppHandle) {
     let Ok(bus) = bus().await else { return };
     let rule = MatchRule::builder()
         .msg_type(zbus::message::Type::Signal)
         .interface(SHELL_IFACE)
-        .member("Reshaped")
         .path(SHELL_PATH)
         .build();
     let stream = match rule {
@@ -257,13 +324,22 @@ pub async fn listen(app: AppHandle) {
     };
     while let Some(msg) = stream.next().await {
         let Ok(msg) = msg else { continue };
-        let Ok((x, y, w, h)) = msg.body().deserialize::<(i32, i32, i32, i32)>() else { continue };
+        let member = msg.header().member().map(|m| m.to_string());
+        if !matches!(member.as_deref(), Some("Reshaped" | "Placed")) {
+            continue;
+        }
         // Only the extension itself can say so.
         let sender = msg.header().sender().map(|s| s.to_string());
         if sender.is_none() || sender != extension_owner(bus).await {
             continue;
         }
-        reshaped(&app, Rect { x, y, w, h }).await;
+        if member.as_deref() == Some("Placed") {
+            if let Ok(side) = msg.body().deserialize::<String>() {
+                let _ = app.emit_to(windows::MAIN, "bubble:side", side);
+            }
+        } else if let Ok((x, y, w, h)) = msg.body().deserialize::<(i32, i32, i32, i32)>() {
+            reshaped(&app, Rect { x, y, w, h }).await;
+        }
     }
 }
 
@@ -287,7 +363,7 @@ async fn reshaped(app: &AppHandle, area: Rect) {
     } else {
         return;
     }
-    if let Err(e) = place(app, false).await {
+    if let Err(e) = place(app, false, false).await {
         eprintln!("squint: couldn't move the bubble beside the resized area: {e}");
     }
 }
@@ -325,7 +401,7 @@ fn lines_label(text: &str) -> String {
 pub async fn show_again(app: &AppHandle) -> bool {
     let size = app.state::<BubbleState>().size.lock().ok().and_then(|s| *s);
     let Some((width, height, _)) = size else { return false };
-    if place(app, true).await.is_err() {
+    if place(app, true, false).await.is_err() {
         return false;
     }
     windows::show_bubble_window(app, width, height);

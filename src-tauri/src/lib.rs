@@ -168,6 +168,8 @@ pub fn run() {
             elements::element_text_in,
             shell::show_bubble,
             shell::resize_bubble,
+            shell::bubble_sized,
+            shell::bubble_drag,
             live::live_start,
             live::live_look,
             live::live_watch_pick,
