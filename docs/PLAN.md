@@ -58,7 +58,7 @@ hotkey (GNOME custom shortcut → `squint --capture`)
 - [x] The chat as a bubble beside the picked thing, over your apps ([#17](https://github.com/koshikraj/squint/issues/17))
 - [ ] Setup: install the extension from Settings, turn on accessibility for Chrome and Electron apps ([#17](https://github.com/koshikraj/squint/issues/17))
 - [x] Resize a picked thing, a watched one, or a selection with handles; the new box is snapped with the text inside it ([#19](https://github.com/koshikraj/squint/issues/19))
-- [ ] Resize the chat bubble with a grip in its corner ([#19](https://github.com/koshikraj/squint/issues/19))
+- [x] Resize the chat bubble with a grip in its corner, and move it by its header ([#19](https://github.com/koshikraj/squint/issues/19))
 - [ ] Record a clip of the region and send key frames ([#3](https://github.com/koshikraj/squint/issues/3))
 - [ ] More MCP tools: `annotate`, `highlight_region`, `show_image`
 - [ ] Agent annotations render as an editable layer over the selection, with undo
