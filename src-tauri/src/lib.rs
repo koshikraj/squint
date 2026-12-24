@@ -137,6 +137,9 @@ pub fn run() {
             if let Some(registry) = capture::gst_registry(app.handle()) {
                 screencast::warm_up(registry);
             }
+            // The pin and the watched box can be resized at any time.
+            #[cfg(target_os = "linux")]
+            tauri::async_runtime::spawn(shell::listen(app.handle().clone()));
             let args: Vec<String> = std::env::args().collect();
             handle_args(app.handle(), &args, false);
             Ok(())
@@ -162,8 +165,11 @@ pub fn run() {
             capture::request_capture_permission,
             elements::element_at,
             elements::element_text,
+            elements::element_text_in,
             shell::show_bubble,
             shell::resize_bubble,
+            shell::bubble_sized,
+            shell::bubble_drag,
             live::live_start,
             live::live_look,
             live::live_watch_pick,

@@ -15,7 +15,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 const BUS_NAME = 'dev.squint.app.Shell';
 const OBJECT_PATH = '/dev/squint/app/Shell';
 const IFACE_NAME = 'dev.squint.app.Shell1';
-const VERSION = 4;
+const VERSION = 6;
 
 const IFACE = `
 <node>
@@ -36,7 +36,7 @@ const IFACE = `
       <arg type="a{sv}" direction="in" name="target"/>
     </method>
     <method name="StopPointing"/>
-    <!-- A PNG of part of the screen, without Squint's outline. -->
+    <!-- A PNG of part of the screen, without Squint's outline or pin. -->
     <method name="CaptureArea">
       <arg type="i" direction="in" name="x"/>
       <arg type="i" direction="in" name="y"/>
@@ -47,8 +47,10 @@ const IFACE = `
     <!-- Places the caller's window beside a thing on screen and keeps it
          on top, pinning the thing with an outline and thought dots.
          Options: "rect" (iiii) the thing, "size" (ii) the window,
-         "max" (i) its tallest height, "focus" (b). If the window isn't on
-         screen yet, it is placed as it appears. -->
+         "max" (i) its tallest height, "focus" (b), "fresh" (b). Once the
+         person moves or resizes the window it stays where they put it,
+         until a fresh placement. If the window isn't on screen yet, it is
+         placed as it appears. -->
     <method name="PlaceBubble">
       <arg type="a{sv}" direction="in" name="options"/>
     </method>
@@ -83,6 +85,18 @@ const IFACE = `
     </signal>
     <!-- Pointing ended without a pick: Esc, a right click, or a timeout. -->
     <signal name="Stopped"/>
+    <!-- The person resized the pinned or watched box with its handles. -->
+    <signal name="Reshaped">
+      <arg type="i" name="x"/>
+      <arg type="i" name="y"/>
+      <arg type="i" name="width"/>
+      <arg type="i" name="height"/>
+    </signal>
+    <!-- Which side of the thing the bubble is on: "right", "bottom",
+         "left", "top", or "inside" when it overlaps the thing. -->
+    <signal name="Placed">
+      <arg type="s" name="side"/>
+    </signal>
     <property name="Version" type="u" access="read"/>
   </interface>
 </node>`;
@@ -91,6 +105,8 @@ const IFACE = `
 const DRAG_START = 5;
 /** Smallest drag that counts, in pixels. */
 const MIN_DRAG = 12;
+/** Smallest box the handles resize to. */
+const MIN_BOX = 16;
 /** Pointing ends by itself after this long, so the mouse is never stuck. */
 const POINTING_LIMIT_S = 120;
 
@@ -126,6 +142,12 @@ async function callerIsSquint(connection, sender) {
 }
 
 const rect = r => new GLib.Variant('(iiii)', [r.x, r.y, r.width, r.height]);
+
+/** Sends a signal to one caller only. */
+function emitTo(owner, name, type, values) {
+    const params = type ? new GLib.Variant(type, values) : null;
+    Gio.DBus.session.emit_signal(owner, OBJECT_PATH, IFACE_NAME, name, params);
+}
 
 /** The pid behind a D-Bus caller. */
 async function callerPid(connection, sender) {
@@ -163,6 +185,21 @@ function placeBubble(thing, area, width, height, max, gap = 56, margin = 16) {
     };
 }
 
+/**
+ * Which side of the thing a bubble the person put somewhere sits on: the one
+ * with the widest gap, or "inside" when it overlaps the thing.
+ */
+function sideOf(thing, bubble) {
+    const gaps = [
+        ['right', bubble.x - (thing.x + thing.width)],
+        ['left', thing.x - (bubble.x + bubble.width)],
+        ['bottom', bubble.y - (thing.y + thing.height)],
+        ['top', thing.y - (bubble.y + bubble.height)],
+    ];
+    const [side, gap] = gaps.reduce((a, b) => (b[1] > a[1] ? b : a));
+    return gap > 0 ? side : 'inside';
+}
+
 /** Three thought dots from the thing's edge to the bubble, growing toward it. */
 function tailDots(thing, bubble, side) {
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -196,6 +233,194 @@ function tailDots(thing, bubble, side) {
     }));
 }
 
+/** Where each handle sits on its box, as fractions of its width and height. */
+const SIDES = {
+    nw: [0, 0], n: [0.5, 0], ne: [1, 0], e: [1, 0.5],
+    se: [1, 1], s: [0.5, 1], sw: [0, 1], w: [0, 0.5],
+};
+
+/** GNOME 47 renamed the resize cursors, so each side has a few names to try. */
+const CURSORS = {
+    n: ['NORTH_RESIZE', 'N_RESIZE', 'NS_RESIZE'],
+    s: ['SOUTH_RESIZE', 'S_RESIZE', 'NS_RESIZE'],
+    e: ['EAST_RESIZE', 'E_RESIZE', 'EW_RESIZE'],
+    w: ['WEST_RESIZE', 'W_RESIZE', 'EW_RESIZE'],
+    nw: ['NW_RESIZE', 'NWSE_RESIZE'],
+    se: ['SE_RESIZE', 'NWSE_RESIZE'],
+    ne: ['NE_RESIZE', 'NESW_RESIZE'],
+    sw: ['SW_RESIZE', 'NESW_RESIZE'],
+};
+
+const cursorFor = side =>
+    CURSORS[side].map(n => Meta.Cursor[n]).find(c => c !== undefined) ?? Meta.Cursor.DEFAULT;
+
+/** `box` with the `side` handle moved by (dx, dy), never smaller than MIN_BOX. */
+function resizeBox(box, side, dx, dy) {
+    let left = box.x, top = box.y;
+    let right = box.x + box.width, bottom = box.y + box.height;
+    if (side.includes('w'))
+        left = Math.min(left + dx, right - MIN_BOX);
+    if (side.includes('e'))
+        right = Math.max(right + dx, left + MIN_BOX);
+    if (side.includes('n'))
+        top = Math.min(top + dy, bottom - MIN_BOX);
+    if (side.includes('s'))
+        bottom = Math.max(bottom + dy, top + MIN_BOX);
+    left = Math.round(left);
+    top = Math.round(top);
+    return {x: left, y: top, width: Math.round(right) - left, height: Math.round(bottom) - top};
+}
+
+const HANDLE_STYLE = `background-color: #ffffff; border: 2px solid ${PINK}; border-radius: 999px;` +
+    ' box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);';
+const HANDLE_HOT = `background-color: ${PINK}; border: 2px solid #ffffff; border-radius: 999px;` +
+    ' box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);';
+
+/**
+ * Handles on an outlined box: a dot on each corner and a pill on each side.
+ * Dragging one resizes the box; `onMove` hears about it while dragging and
+ * `onDone` once it's let go. Only the handles take the mouse, so clicks
+ * anywhere else still reach the apps. They sit `out` pixels outside the box.
+ */
+class Handles {
+    constructor(parent, out, onMove, onDone) {
+        this._out = out;
+        this._onMove = onMove;
+        this._onDone = onDone;
+        this._box = null;
+        this._drag = null;
+        this._grab = null;
+        this._handles = Object.keys(SIDES).map(side => {
+            const corner = side.length === 2;
+            const across = side === 'n' || side === 's';
+            const handle = new St.Widget({
+                reactive: true,
+                width: corner ? 14 : across ? 26 : 10,
+                height: corner ? 14 : across ? 10 : 26,
+                style: HANDLE_STYLE,
+            });
+            handle._side = side;
+            handle.connect('enter-event', () => {
+                handle.style = HANDLE_HOT;
+                if (!this._drag)
+                    global.display.set_cursor(cursorFor(side));
+                return Clutter.EVENT_PROPAGATE;
+            });
+            handle.connect('leave-event', () => {
+                if (this._drag?.handle !== handle)
+                    handle.style = HANDLE_STYLE;
+                if (!this._drag)
+                    global.display.set_cursor(Meta.Cursor.DEFAULT);
+                return Clutter.EVENT_PROPAGATE;
+            });
+            handle.connect('button-press-event', (_a, e) => this._press(handle, e));
+            handle.connect('motion-event', (_a, e) => this._motion(e));
+            handle.connect('button-release-event', (_a, e) => this._release(e));
+            return handle;
+        });
+        // The size, while dragging.
+        this._size = new St.Label({
+            visible: false,
+            style: `background-color: #ffffff; color: ${INK}; border-radius: 999px;` +
+                ' padding: 2px 10px; font-size: 13px; font-weight: 500;' +
+                ' box-shadow: 0 6px 16px rgba(36, 31, 69, 0.35);',
+        });
+        this.actors = [this._size, ...this._handles];
+        for (const a of this.actors)
+            parent.add_child(a);
+    }
+
+    get dragging() {
+        return this._drag !== null;
+    }
+
+    /** Puts the handles on `box`; ignored while one is being dragged. */
+    show(box) {
+        if (this._drag)
+            return;
+        this._box = box;
+        this._layout();
+    }
+
+    _layout() {
+        const o = this._out;
+        const b = this._box;
+        const r = {x: b.x - o, y: b.y - o, width: b.width + o * 2, height: b.height + o * 2};
+        for (const h of this._handles) {
+            const [fx, fy] = SIDES[h._side];
+            h.set_position(
+                Math.round(r.x + r.width * fx - h.width / 2),
+                Math.round(r.y + r.height * fy - h.height / 2));
+        }
+        if (this._size.visible) {
+            this._size.text = `${b.width} × ${b.height}`;
+            const [, w] = this._size.get_preferred_width(-1);
+            const [, h] = this._size.get_preferred_height(-1);
+            const below = r.y + r.height + 12;
+            const y = below + h <= global.stage.height - 8 ? below : Math.max(8, r.y - h - 12);
+            this._size.set_position(Math.round(r.x + (r.width - w) / 2), Math.round(y));
+        }
+    }
+
+    setVisible(visible) {
+        for (const h of this._handles)
+            h.visible = visible;
+    }
+
+    _press(handle, event) {
+        if (event.get_button() !== Clutter.BUTTON_PRIMARY || !this._box)
+            return Clutter.EVENT_PROPAGATE;
+        const [x, y] = event.get_coords();
+        this._drag = {handle, side: handle._side, x, y, from: {...this._box}};
+        // Every move and the release come here, wherever the pointer goes.
+        this._grab = global.stage.grab(handle);
+        handle.style = HANDLE_HOT;
+        global.display.set_cursor(cursorFor(handle._side));
+        this._size.show();
+        this._layout();
+        return Clutter.EVENT_STOP;
+    }
+
+    _motion(event) {
+        if (!this._drag)
+            return Clutter.EVENT_PROPAGATE;
+        const [x, y] = event.get_coords();
+        const d = this._drag;
+        this._box = resizeBox(d.from, d.side, x - d.x, y - d.y);
+        this._layout();
+        this._onMove(this._box);
+        return Clutter.EVENT_STOP;
+    }
+
+    _release(event) {
+        if (!this._drag || event.get_button() !== Clutter.BUTTON_PRIMARY)
+            return Clutter.EVENT_PROPAGATE;
+        this._end();
+        this._onDone(this._box);
+        return Clutter.EVENT_STOP;
+    }
+
+    _end() {
+        const handle = this._drag?.handle;
+        this._drag = null;
+        this._grab?.dismiss();
+        this._grab = null;
+        if (handle)
+            handle.style = HANDLE_STYLE;
+        this._size.hide();
+        global.display.set_cursor(Meta.Cursor.DEFAULT);
+    }
+
+    destroy() {
+        if (this._drag)
+            this._end();
+        for (const a of this.actors)
+            a.destroy();
+        this.actors = [];
+        this._handles = [];
+    }
+}
+
 /**
  * Squint's chat bubble beside the thing it is about: the caller's window is
  * moved there and kept on top, and the thing gets an outline and thought
@@ -205,7 +430,12 @@ function tailDots(thing, bubble, side) {
 class Bubble {
     constructor(pid) {
         this._pid = pid;
+        // Squint's connection, which hears when the pin is resized.
+        this.owner = null;
         this._actors = [];
+        this._ring = null;
+        this._dots = [];
+        this._handles = null;
         this._target = null;
         // Where the bubble belongs, until it's released: every window the
         // caller shows in the meantime goes there.
@@ -213,10 +443,29 @@ class Bubble {
         // While Squint watches the thing live, its pin stays off: it would
         // show in the frames, and the live outline marks the thing instead.
         this.watching = false;
+        // Once the person moves or resizes the bubble, it stays where they
+        // put it until it's placed afresh beside a new pick.
+        this._moved = false;
+        // Hides the thought dots while the person drags the bubble around,
+        // and points them at wherever it ends up.
+        this._grabIds = [
+            global.display.connect('grab-op-begin', (_d, w) => {
+                if (this._ours(w))
+                    this._dots.forEach(dot => dot.hide());
+            }),
+            global.display.connect('grab-op-end', (_d, w) => {
+                if (!this._ours(w) || !this._wanted)
+                    return;
+                this._moved = true;
+                const f = w.get_frame_rect();
+                this._wanted.size = [f.width, f.height];
+                this._placeWindow(w);
+            }),
+        ];
         // A window is only moved once it has drawn its first frame; moving
         // or raising it while it is still being set up crashes the shell.
         this._createdId = global.display.connect('window-created', (_d, w) => {
-            if (!this._wanted || w.get_pid() !== this._pid)
+            if (!this._wanted || !this._ours(w))
                 return;
             const actor = w.get_compositor_private();
             if (!actor)
@@ -234,11 +483,18 @@ class Bubble {
     _window() {
         return global.get_window_actors()
             .map(a => a.meta_window)
-            .find(w => w && w.get_pid() === this._pid && !w.minimized);
+            .find(w => this._ours(w) && !w.minimized);
+    }
+
+    /** The caller's own window: not one of its tooltips or menus. */
+    _ours(w) {
+        return w?.get_pid() === this._pid && w.get_window_type() === Meta.WindowType.NORMAL;
     }
 
     place(opts) {
         this._wanted = opts;
+        if (opts.fresh)
+            this._moved = false;
         const w = this._window();
         // A window that is showing moves now; one still to appear moves after
         // its first frame.
@@ -251,22 +507,34 @@ class Bubble {
         const [x, y, width, height] = opts.rect;
         const thing = {x, y, width, height};
         const [ww, wh] = opts.size;
-        const monitor = global.display.get_monitor_index_for_rect(
-            new Mtk.Rectangle({x, y, width: Math.max(1, width), height: Math.max(1, height)}));
-        const area = Main.layoutManager.getWorkAreaForMonitor(monitor >= 0 ? monitor : 0);
-        const spot = placeBubble(thing, area, ww, wh, Math.max(wh, opts.max));
-        // A maximized or fullscreen window can't be moved beside the thing.
-        if (w.is_fullscreen())
-            w.unmake_fullscreen();
-        if (w.maximized_horizontally || w.maximized_vertically)
-            w.unmaximize(Meta.MaximizeFlags.BOTH);
-        w.move_frame(true, Math.round(spot.x), Math.round(spot.y));
+        let bubble, side;
+        if (this._moved) {
+            // Where the person put it; it may still be taking its new size.
+            const f = w.get_frame_rect();
+            bubble = {x: f.x, y: f.y, width: ww, height: wh};
+            side = sideOf(thing, bubble);
+        } else {
+            const monitor = global.display.get_monitor_index_for_rect(
+                new Mtk.Rectangle({x, y, width: Math.max(1, width), height: Math.max(1, height)}));
+            const area = Main.layoutManager.getWorkAreaForMonitor(monitor >= 0 ? monitor : 0);
+            const spot = placeBubble(thing, area, ww, wh, Math.max(wh, opts.max));
+            // A maximized or fullscreen window can't be moved beside the thing.
+            if (w.is_fullscreen())
+                w.unmake_fullscreen();
+            if (w.maximized_horizontally || w.maximized_vertically)
+                w.unmaximize(Meta.MaximizeFlags.BOTH);
+            w.move_frame(true, Math.round(spot.x), Math.round(spot.y));
+            bubble = {x: spot.x, y: spot.y, width: ww, height: wh};
+            side = spot.side;
+        }
         w.make_above();
 
         if (opts.focus)
             Main.activateWindow(w);
         if (!this.watching)
-            this._pin(thing, {x: spot.x, y: spot.y, width: ww, height: wh}, spot.side, w);
+            this._pin(thing, bubble, side, w);
+        if (this.owner)
+            emitTo(this.owner, 'Placed', '(s)', [side]);
     }
 
     _pin(thing, bubble, side, own) {
@@ -285,7 +553,6 @@ class Bubble {
             })());
 
         const ring = new St.Widget({
-            x: thing.x - 2, y: thing.y - 2, width: thing.width + 4, height: thing.height + 4,
             style: 'border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 8px;',
             layout_manager: new Clutter.BinLayout(),
         });
@@ -293,17 +560,32 @@ class Bubble {
             x_expand: true, y_expand: true,
             style: `border: 3px solid ${PINK}; border-radius: 6px;`,
         }));
+        this._ring = ring;
+        this._ringTo(thing);
         this._actors.push(ring);
         for (const d of tailDots(thing, bubble, side)) {
-            this._actors.push(new St.Widget({
+            const dot = new St.Widget({
                 x: Math.round(d.x - d.r), y: Math.round(d.y - d.r),
                 width: Math.round(d.r * 2), height: Math.round(d.r * 2),
                 style: `background-color: #ffffff; border-radius: 999px; border: 1px solid rgba(36, 31, 69, 0.12);` +
                     ' box-shadow: 0 4px 10px rgba(36, 31, 69, 0.3);',
-            }));
+            });
+            this._dots.push(dot);
+            this._actors.push(dot);
         }
         for (const a of this._actors)
             global.window_group.add_child(a);
+        // Handles resize the pin. While dragging, the dots wait; when it's let
+        // go, Squint snaps the new box and places the bubble beside it.
+        this._handles = new Handles(global.window_group, 0, box => {
+            this._ringTo(box);
+            for (const dot of this._dots)
+                dot.hide();
+        }, box => {
+            if (this.owner)
+                emitTo(this.owner, 'Reshaped', '(iiii)', [box.x, box.y, box.width, box.height]);
+        });
+        this._handles.show(thing);
         this._target = target ?? null;
         this._restack();
         if (target) {
@@ -316,13 +598,27 @@ class Bubble {
         }
     }
 
-    /** Keeps the pin just above the thing's window. */
+    /** The ring sits just around the thing, its pink line on the thing's edge. */
+    _ringTo(box) {
+        this._ring.set_position(box.x - 2, box.y - 2);
+        this._ring.set_size(box.width + 4, box.height + 4);
+    }
+
+    /** Keeps the pin just above the thing's window, the handles on top. */
     _restack() {
         const actor = this._target?.get_compositor_private();
-        for (const a of this._actors) {
-            if (actor && actor.get_parent() === global.window_group)
-                global.window_group.set_child_above_sibling(a, actor);
-        }
+        if (!actor || actor.get_parent() !== global.window_group)
+            return;
+        // Each one goes right above the window, so the last one ends lowest.
+        for (const a of [...(this._handles?.actors ?? []), ...this._actors])
+            global.window_group.set_child_above_sibling(a, actor);
+    }
+
+    /** Hides the pin while the screen is captured, so it isn't in the picture. */
+    hideForCapture(hidden) {
+        for (const a of this._actors)
+            a.visible = !hidden && !(this._dots.includes(a) && this._handles?.dragging);
+        this._handles?.setVisible(!hidden);
     }
 
     clearPin() {
@@ -332,14 +628,19 @@ class Bubble {
         }
         this._targetIds = null;
         this._target = null;
+        this._handles?.destroy();
+        this._handles = null;
         for (const a of this._actors)
             a.destroy();
         this._actors = [];
+        this._ring = null;
+        this._dots = [];
     }
 
     release() {
         this.clearPin();
         this._wanted = null;
+        this._moved = false;
         this._window()?.unmake_above();
     }
 
@@ -347,6 +648,8 @@ class Bubble {
         this.clearPin();
         global.display.disconnect(this._createdId);
         global.display.disconnect(this._restackId);
+        for (const id of this._grabIds)
+            global.display.disconnect(id);
     }
 }
 
@@ -541,8 +844,7 @@ class Pointing {
     }
 
     _emit(name, type, values) {
-        const params = type ? new GLib.Variant(type, values) : null;
-        Gio.DBus.session.emit_signal(this._owner, OBJECT_PATH, IFACE_NAME, name, params);
+        emitTo(this._owner, name, type, values);
     }
 
     _follow(x, y) {
@@ -650,7 +952,8 @@ class Pointing {
  * show it.
  */
 class Watching {
-    constructor() {
+    constructor(owner) {
+        this.owner = owner;
         this._ring = new St.Widget({
             style: 'border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 9px;',
             layout_manager: new Clutter.BinLayout(),
@@ -673,6 +976,11 @@ class Watching {
         this._badge.add_child(new St.Label({text: 'Live', y_align: Clutter.ActorAlign.CENTER}));
         Main.uiGroup.add_child(this._ring);
         Main.uiGroup.add_child(this._badge);
+        // Handles sit on the ring's outer edge, so they stay out of the
+        // frames too. Resizing changes what Squint watches.
+        this._handles = new Handles(Main.uiGroup, 7, box => this._draw(box), box => {
+            emitTo(this.owner, 'Reshaped', '(iiii)', [box.x, box.y, box.width, box.height]);
+        });
         this._pulse = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 700, () => {
             this._dot.ease({
                 opacity: this._dot.opacity > 128 ? 60 : 255,
@@ -684,6 +992,14 @@ class Watching {
     }
 
     show([x, y, width, height]) {
+        // While a handle is held, the box is the person's, not Squint's.
+        if (this._handles.dragging)
+            return;
+        this._draw({x, y, width, height});
+        this._handles.show({x, y, width, height});
+    }
+
+    _draw({x, y, width, height}) {
         // The line and ring sit wholly outside the area, rounded corners
         // included, so frames of the area never show them.
         const out = 7;
@@ -698,6 +1014,7 @@ class Watching {
         if (this._pulse)
             GLib.source_remove(this._pulse);
         this._pulse = 0;
+        this._handles.destroy();
         this._ring.destroy();
         this._badge.destroy();
     }
@@ -779,11 +1096,13 @@ class SquintService {
                 this._bubble = null;
             }
             this._bubble ??= new Bubble(pid);
+            this._bubble.owner = invocation.get_sender();
             this._bubble.place({
                 rect: options.rect.deepUnpack(),
                 size: options.size.deepUnpack(),
                 max: options.max?.deepUnpack() ?? 0,
                 focus: options.focus?.deepUnpack() ?? false,
+                fresh: options.fresh?.deepUnpack() ?? false,
             });
             invocation.return_value(null);
         });
@@ -798,7 +1117,8 @@ class SquintService {
 
     ShowWatchingAsync([options], invocation) {
         this._guard(invocation, () => {
-            this._watching ??= new Watching();
+            this._watching ??= new Watching(invocation.get_sender());
+            this._watching.owner = invocation.get_sender();
             this._watching.show(options.rect.deepUnpack());
             if (this._bubble) {
                 this._bubble.watching = true;
@@ -831,10 +1151,15 @@ class SquintService {
                 invocation.return_dbus_error('org.freedesktop.DBus.Error.InvalidArgs', 'Empty area');
                 return;
             }
-            // Squint's own outline never goes in the picture.
+            // Squint's own outline and pin never go in the picture.
             this._pointing?.stop(false);
+            this._bubble?.hideForCapture(true);
             const stream = Gio.MemoryOutputStream.new_resizable();
-            await new Shell.Screenshot().screenshot_area(x, y, width, height, stream);
+            try {
+                await new Shell.Screenshot().screenshot_area(x, y, width, height, stream);
+            } finally {
+                this._bubble?.hideForCapture(false);
+            }
             stream.close(null);
             const png = stream.steal_as_bytes().toArray();
             invocation.return_value(new GLib.Variant('(ay)', [png]));

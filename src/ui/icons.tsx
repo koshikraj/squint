@@ -149,3 +149,10 @@ export const ChatsIcon = (p: IconProps) => (
     <rect x="13" y="13" width="7" height="7" rx="2" />
   </Icon>
 );
+
+/** The chat bubble's resize grip: two arcs hugging its corner. */
+export const GripIcon = (p: IconProps) => (
+  <Icon viewBox="0 0 22 22" strokeWidth={2.4} {...p}>
+    <path d="M19 9a10 10 0 0 1-10 10M19 14.5a4.5 4.5 0 0 1-4.5 4.5" />
+  </Icon>
+);

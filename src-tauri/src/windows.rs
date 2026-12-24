@@ -96,7 +96,7 @@ impl WindowState {
     }
 }
 
-fn window(app: &AppHandle) -> Option<WebviewWindow> {
+pub(crate) fn window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(MAIN)
 }
 
@@ -199,6 +199,7 @@ pub fn show_bubble_window(app: &AppHandle, width: f64, height: f64) {
     // Shown again, the window would be new to GNOME, so one already showing
     // only changes size.
     if was == Mode::Bubble && w.is_visible().unwrap_or(false) {
+        let _ = w.set_min_size(None::<LogicalSize<f64>>);
         let _ = w.set_size(LogicalSize::new(width, height));
         let _ = w.set_focus();
         return;
@@ -217,9 +218,11 @@ pub fn show_bubble_window(app: &AppHandle, width: f64, height: f64) {
     let _ = w.set_focus();
 }
 
-/// The bubble grew or shrank with what's in it.
+/// The bubble grew or shrank with what's in it. Its grip's smallest size no
+/// longer holds while the window follows what's in it.
 pub fn resize_bubble_window(app: &AppHandle, width: f64, height: f64) {
     if let Some(w) = window(app) {
+        let _ = w.set_min_size(None::<LogicalSize<f64>>);
         let _ = w.set_size(LogicalSize::new(width, height));
     }
 }

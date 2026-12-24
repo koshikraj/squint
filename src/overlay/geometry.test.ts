@@ -1,8 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { placeBubble, rectFromDrag, tailDots } from "./geometry";
+import { MIN_SELECTION, placeBubble, rectFromDrag, resizeRect, tailDots } from "./geometry";
 
 const view = { w: 1920, h: 1080 };
 const bubble = { w: 380, h: 560 };
+
+describe("resizeRect", () => {
+  const r = { x: 100, y: 100, w: 200, h: 100 };
+
+  it("moves only the dragged corner or side", () => {
+    expect(resizeRect(r, "se", 20, 30)).toEqual({ x: 100, y: 100, w: 220, h: 130 });
+    expect(resizeRect(r, "nw", -10, -20)).toEqual({ x: 90, y: 80, w: 210, h: 120 });
+    expect(resizeRect(r, "s", 50, 40)).toEqual({ x: 100, y: 100, w: 200, h: 140 });
+    expect(resizeRect(r, "w", 30, 99)).toEqual({ x: 130, y: 100, w: 170, h: 100 });
+  });
+
+  it("never shrinks below a usable selection, even dragged past the far side", () => {
+    expect(resizeRect(r, "e", -500, 0)).toEqual({ x: 100, y: 100, w: MIN_SELECTION, h: 100 });
+    expect(resizeRect(r, "n", 0, 400)).toEqual({ x: 100, y: 200 - MIN_SELECTION, w: 200, h: MIN_SELECTION });
+  });
+});
 
 describe("rectFromDrag", () => {
   it("normalizes drags in any direction", () => {

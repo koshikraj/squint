@@ -9,7 +9,10 @@
 use std::{
     path::{Path, PathBuf},
     process::Stdio,
-    sync::Mutex,
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -20,7 +23,11 @@ use tokio::{
     sync::oneshot,
 };
 
-use crate::{capture::CaptureState, elements::Follow, shell, windows};
+use crate::{
+    capture::CaptureState,
+    elements::{self, Follow, Rect},
+    shell, windows,
+};
 
 /// Frames per second the live view saves while the screen is changing.
 const MAX_FPS: u32 = 4;
@@ -32,8 +39,44 @@ pub struct LiveState {
     stop: Mutex<Option<oneshot::Sender<()>>>,
     /// Where frames sent to the agent are kept: beside the capture or the snap.
     keep: Mutex<Option<PathBuf>>,
-    /// The watched thing and what its tag said, to send its text fresh.
-    thing: Mutex<Option<(Follow, (String, String))>>,
+    /// Where the watched text comes from and what its tag said, to send the
+    /// text fresh.
+    thing: Mutex<Option<(Source, (String, String))>>,
+    /// True while a picked thing is watched through the extension.
+    watching_pick: AtomicBool,
+    /// A box the person resized the watched one to, for the loop to take up.
+    reshape: Mutex<Option<Rect>>,
+}
+
+/// Where a watched pick's text comes from.
+#[derive(Clone)]
+enum Source {
+    /// The thing that was clicked, wherever it is now.
+    Thing(Follow),
+    /// Whatever shows inside an area the person resized.
+    Area(Rect),
+}
+
+impl Source {
+    async fn text(&self) -> String {
+        match self {
+            Source::Thing(follow) => follow.text().await,
+            Source::Area(area) => elements::text_in_area(*area).await.map(|(_, t)| t).unwrap_or_default(),
+        }
+    }
+}
+
+/// While a picked thing is watched, makes `area` what is watched, and says
+/// so. False when nothing picked is being watched.
+pub(crate) fn reshape_watched(app: &AppHandle, area: Rect) -> bool {
+    let state = app.state::<LiveState>();
+    if !state.watching_pick.load(Ordering::SeqCst) {
+        return false;
+    }
+    if let Ok(mut r) = state.reshape.lock() {
+        *r = Some(area);
+    }
+    true
 }
 
 /// How often a watched thing is captured: as often as the screen share saves.
@@ -118,7 +161,7 @@ fn publish_png(dir: &Path, png: &[u8]) -> bool {
 }
 
 /// Remembers where kept frames go and what thing, if any, is watched.
-fn set_watched(app: &AppHandle, keep: PathBuf, thing: Option<(Follow, (String, String))>) {
+fn set_watched(app: &AppHandle, keep: PathBuf, thing: Option<(Source, (String, String))>) {
     let state = app.state::<LiveState>();
     if let Ok(mut k) = state.keep.lock() {
         *k = Some(keep);
@@ -143,7 +186,7 @@ pub async fn live_watch_pick(app: AppHandle) -> Result<(), String> {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
 
-    let follow = picked.follow.clone();
+    let mut follow = picked.follow.clone();
     let mut rect = match &follow {
         Some(f) => f.rect().await.ok_or("What you picked isn't on screen any more.")?,
         None => picked.thing,
@@ -159,8 +202,22 @@ pub async fn live_watch_pick(app: AppHandle) -> Result<(), String> {
     }
 
     write_state(&dir, true);
+    // A clicked thing's text is read from it; a resized area's from inside
+    // it. A dragged area is a picture only.
+    let source = match (&follow, &picked.about) {
+        (Some(f), _) => Some(Source::Thing(f.clone())),
+        (None, Some(_)) => Some(Source::Area(rect)),
+        (None, None) => None,
+    };
     let about = picked.about.clone().unwrap_or_default();
-    set_watched(&app, picked.folder.clone(), follow.clone().map(|f| (f, about)));
+    set_watched(&app, picked.folder.clone(), source.map(|s| (s, about.clone())));
+    {
+        let state = app.state::<LiveState>();
+        state.watching_pick.store(true, Ordering::SeqCst);
+        if let Ok(mut r) = state.reshape.lock() {
+            *r = None;
+        }
+    }
     let (tx, mut stop_rx) = oneshot::channel::<()>();
     if let Ok(mut slot) = app.state::<LiveState>().stop.lock() {
         *slot = Some(tx);
@@ -173,6 +230,16 @@ pub async fn live_watch_pick(app: AppHandle) -> Result<(), String> {
             tokio::select! {
                 _ = &mut stop_rx => break None,
                 _ = tokio::time::sleep(WATCH_EVERY) => {}
+            }
+            // Resized by the person: the new box stays where they put it.
+            let reshaped = app2.state::<LiveState>().reshape.lock().ok().and_then(|mut r| r.take());
+            if let Some(area) = reshaped {
+                follow = None;
+                rect = area;
+                let _ = shell::show_watching(rect).await;
+                if let Ok(mut t) = app2.state::<LiveState>().thing.lock() {
+                    *t = Some((Source::Area(area), (about.0.clone(), "Area".into())));
+                }
             }
             if let Some(f) = &follow {
                 match f.rect().await {
@@ -202,7 +269,9 @@ pub async fn live_watch_pick(app: AppHandle) -> Result<(), String> {
         };
         shell::hide_watching().await;
         write_state(&dir, false);
-        if let Ok(mut t) = app2.state::<LiveState>().thing.lock() {
+        let state = app2.state::<LiveState>();
+        state.watching_pick.store(false, Ordering::SeqCst);
+        if let Ok(mut t) = state.thing.lock() {
             *t = None;
         }
         let _ = app2.emit_to(windows::MAIN, "live:stopped", Stopped { reason });
@@ -391,8 +460,8 @@ pub async fn live_look(app: AppHandle) -> Result<LiveFrame, String> {
         .ok_or("There's nothing being watched.")?;
     let thing = state.thing.lock().ok().and_then(|t| t.clone());
     let text = match thing {
-        Some((follow, (app_name, label))) => {
-            let text = follow.text().await;
+        Some((source, (app_name, label))) => {
+            let text = source.text().await;
             (!text.trim().is_empty()).then_some(LiveText { app: app_name, label, text })
         }
         None => None,

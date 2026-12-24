@@ -37,6 +37,34 @@ export async function resizeBubble(width: number, height: number, maxHeight: num
   if (isTauri) await invoke("resize_bubble", { width, height, maxHeight });
 }
 
+/** A corner of the bubble, where its resize grip sits. */
+export type Corner = "se" | "sw";
+
+/** Lets GNOME move the bubble with the pointer, like any window's title bar. */
+export async function moveBubble(): Promise<void> {
+  if (isTauri) await invoke("bubble_drag", {});
+}
+
+/**
+ * Lets GNOME resize the bubble from `corner` with the pointer, no smaller
+ * than `min` (window pixels).
+ */
+export async function resizeBubbleFrom(corner: Corner, min: { width: number; height: number }): Promise<void> {
+  if (isTauri) await invoke("bubble_drag", { corner, minWidth: min.width, minHeight: min.height });
+}
+
+/** The person gave the bubble this size, which Squint keeps for placing it. */
+export async function bubbleSized(width: number, height: number): Promise<void> {
+  if (isTauri) await invoke("bubble_sized", { width, height });
+}
+
+/** Which side of its thing the bubble is on, whenever it's placed or moved. */
+export function onBubbleSide(handler: (side: string) => void): () => void {
+  if (!isTauri) return () => {};
+  const off = listen<string>("bubble:side", (e) => handler(e.payload));
+  return () => void off.then((f) => f());
+}
+
 type OpenRequest = { screen: string | null };
 
 /**

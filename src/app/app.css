@@ -243,6 +243,67 @@
   position: relative;
 }
 
+.floating-chat-body {
+  position: relative;
+}
+
+/* Dragging the header moves the bubble. */
+.floating-chat .bubble-header {
+  cursor: grab;
+}
+
+/* At a size the person gave it, the bubble fills the window. */
+.floating-chat[data-sized] {
+  display: block;
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100vh;
+}
+
+.floating-chat[data-sized] .floating-chat-body {
+  height: 100%;
+}
+
+/* The grip in the corner away from the picked thing. */
+.chat-grip {
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: color-mix(in srgb, var(--ink-soft) 75%, transparent);
+  cursor: nwse-resize;
+  touch-action: none;
+  transition:
+    color 120ms ease,
+    scale 160ms var(--spring);
+}
+
+.chat-grip[data-corner="sw"] {
+  right: auto;
+  left: 2px;
+  cursor: nesw-resize;
+}
+
+.chat-grip[data-corner="sw"] svg {
+  scale: -1 1;
+}
+
+.floating-chat-body:hover .chat-grip {
+  color: var(--ink-soft);
+}
+
+.chat-grip:hover {
+  color: var(--pop);
+  scale: 1.15;
+}
+
 .bubble[data-compact] {
   min-height: 0;
   padding-top: var(--s3);

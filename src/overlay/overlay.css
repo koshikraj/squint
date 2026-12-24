@@ -90,6 +90,53 @@
   color: var(--ink-soft);
 }
 
+/* Handles on the selection: a dot on each corner, a pill on each side. */
+.overlay-handle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid var(--pop);
+  border-radius: var(--r-pill);
+  background: #fff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 30%);
+  pointer-events: auto;
+  touch-action: none;
+  transition:
+    scale 160ms var(--spring),
+    background-color 120ms ease;
+}
+
+.overlay-handle:hover,
+.overlay-handle[data-active] {
+  scale: 1.25;
+  border-color: #fff;
+  background: var(--pop);
+}
+
+.overlay-handle[data-handle="n"],
+.overlay-handle[data-handle="s"] {
+  width: 26px;
+  height: 10px;
+  margin: -5px 0 0 -13px;
+}
+
+.overlay-handle[data-handle="e"],
+.overlay-handle[data-handle="w"] {
+  width: 10px;
+  height: 26px;
+  margin: -13px 0 0 -5px;
+}
+
+.overlay-handle[data-handle="nw"] { left: 0; top: 0; cursor: nwse-resize; }
+.overlay-handle[data-handle="n"] { left: 50%; top: 0; cursor: ns-resize; }
+.overlay-handle[data-handle="ne"] { left: 100%; top: 0; cursor: nesw-resize; }
+.overlay-handle[data-handle="e"] { left: 100%; top: 50%; cursor: ew-resize; }
+.overlay-handle[data-handle="se"] { left: 100%; top: 100%; cursor: nwse-resize; }
+.overlay-handle[data-handle="s"] { left: 50%; top: 100%; cursor: ns-resize; }
+.overlay-handle[data-handle="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
+.overlay-handle[data-handle="w"] { left: 0; top: 50%; cursor: ew-resize; }
+
 .overlay-size {
   position: absolute;
   top: calc(100% + 10px);
