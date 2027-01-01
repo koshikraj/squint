@@ -23,7 +23,7 @@ fn is_gnome() -> bool {
         .unwrap_or(false)
 }
 
-fn gsettings(args: &[&str]) -> Result<String, String> {
+pub(crate) fn gsettings(args: &[&str]) -> Result<String, String> {
     let out = Command::new("gsettings")
         .args(args)
         .output()
@@ -35,7 +35,7 @@ fn gsettings(args: &[&str]) -> Result<String, String> {
 }
 
 /// Quotes a value as a GVariant string literal.
-fn gvariant_string(value: &str) -> String {
+pub(crate) fn gvariant_string(value: &str) -> String {
     format!("'{}'", value.replace('\\', "\\\\").replace('\'', "\\'"))
 }
 

@@ -49,6 +49,9 @@
       "icons/icon.ico"
     ],
     "category": "Utility",
+    "resources": {
+      "../gnome-extension/squint@squint.it.com/": "gnome-extension/squint@squint.it.com/"
+    },
     "shortDescription": "Squint at anything on your screen and ask your local agents",
     "license": "MIT",
     "licenseFile": "../LICENSE",
