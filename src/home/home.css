@@ -147,3 +147,128 @@
     transition: none;
   }
 }
+
+/* Set up pointing */
+
+.pointing-nudge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4) var(--s5);
+  margin: 0 0 var(--s4);
+  padding: var(--s5) var(--s6);
+  border-radius: var(--r-bubble);
+  background: var(--pop-tint);
+}
+
+.pointing-nudge-text {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.pointing-nudge h2 {
+  margin: 0 0 var(--s1);
+  font-family: var(--font-display);
+  font-size: 19px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.pointing-nudge p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 21px;
+  color: color-mix(in srgb, var(--ink) 80%, transparent);
+}
+
+.pointing-nudge-actions {
+  display: flex;
+  margin-top: var(--s3);
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.pointing-nudge .pill-button {
+  min-height: 44px;
+  padding: 0 var(--s5);
+}
+
+.pointing-nudge-later {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.pointing-nudge-later:hover {
+  background: color-mix(in srgb, var(--paper), var(--ink) 6%);
+}
+
+.pointing-picture {
+  flex: none;
+  position: relative;
+  width: 120px;
+  height: 84px;
+  border-radius: 16px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.pointing-picture > span {
+  position: absolute;
+}
+
+.pointing-picture-line {
+  left: 12px;
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 10%, var(--paper));
+}
+
+.pointing-picture-line[data-line="1"] {
+  top: 14px;
+  width: 58px;
+}
+
+.pointing-picture-line[data-line="2"] {
+  top: 60px;
+  width: 70px;
+}
+
+.pointing-picture-thing {
+  left: 12px;
+  top: 30px;
+  width: 44px;
+  height: 22px;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--pop);
+}
+
+.pointing-picture-dot {
+  border-radius: 50%;
+  background: var(--ink);
+  opacity: 0.25;
+}
+
+.pointing-picture-dot[data-dot="1"] {
+  left: 62px;
+  top: 37px;
+  width: 5px;
+  height: 5px;
+}
+
+.pointing-picture-dot[data-dot="2"] {
+  left: 70px;
+  top: 32px;
+  width: 7px;
+  height: 7px;
+}
+
+.pointing-picture-bubble {
+  left: 80px;
+  top: 22px;
+  width: 32px;
+  height: 26px;
+  border-radius: 10px;
+  background: var(--pop);
+}

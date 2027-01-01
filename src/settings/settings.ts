@@ -13,6 +13,8 @@ export type Settings = {
   theme: Theme;
   /** The options each agent offered when Squint last asked, by agent id. */
   catalogs: Record<string, AgentCatalog>;
+  /** The person said Not now to setting up pointing, on Home. */
+  hidePointingNudge: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -20,6 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultAgentId: DEFAULT_AGENT_ID,
   theme: "system",
   catalogs: {},
+  hidePointingNudge: false,
 };
 
 const KEY = "settings";

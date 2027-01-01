@@ -13,6 +13,8 @@ mod mcp;
 mod live;
 #[cfg(target_os = "linux")]
 pub mod screencast;
+#[cfg(target_os = "linux")]
+mod setup;
 mod shell_env;
 mod shortcut;
 mod tray;
@@ -137,6 +139,9 @@ pub fn run() {
             if let Some(registry) = capture::gst_registry(app.handle()) {
                 screencast::warm_up(registry);
             }
+            // A Squint update may carry a newer extension than the one installed.
+            #[cfg(target_os = "linux")]
+            setup::update_installed(app.handle());
             // The pin and the watched box can be resized at any time.
             #[cfg(target_os = "linux")]
             tauri::async_runtime::spawn(shell::listen(app.handle().clone()));
@@ -187,6 +192,12 @@ pub fn run() {
             chats::chat_keep_snap,
             shortcut::shortcut_status,
             shortcut::install_shortcut,
+            setup::pointing_setup,
+            setup::pointing_install,
+            setup::pointing_extension,
+            setup::pointing_extensions_on,
+            setup::pointing_accessibility,
+            setup::log_out,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Squint");

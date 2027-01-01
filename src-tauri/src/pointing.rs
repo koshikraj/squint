@@ -108,7 +108,7 @@ pub async fn start(app: &AppHandle) -> Result<(), String> {
     let version = extension_version(&conn).await?;
     if version < POINTING_VERSION {
         return Err(format!(
-            "Squint's GNOME Shell extension is version {version}; pointing needs {POINTING_VERSION}. Install it again and log out and back in."
+            "Squint's GNOME Shell extension is version {version}; pointing needs {POINTING_VERSION}. Update it in Settings › Pointing, then log out and back in."
         ));
     }
     // Signals only count from the extension itself.

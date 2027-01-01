@@ -63,9 +63,10 @@ Squint's window opens on launch. Until Squint is set up, it opens on Settings, a
 
 1. **Screen capture:** choose Allow screen capture, pick your screen in GNOME's Share screen dialog, and choose Share. GNOME only asks once. After that, each capture grabs a single frame through screen sharing, with no shutter sound or flash; GNOME's screen-sharing icon shows for a moment. If screen sharing isn't available, Squint falls back to GNOME's screenshot service, which plays its shutter sound.
 2. **Shortcut:** pick a shortcut (Super + Shift + S by default) and choose Set shortcut. It runs `squint --capture`.
-3. **Agents:** Claude Code answers by default. To use another agent, open it in the list and choose Make default. Each agent starts an ACP adapter, for example `npx -y @agentclientprotocol/claude-agent-acp`. Open an agent to edit its command and use a different adapter, or add your own.
+3. **Pointing** (GNOME 46 or later, optional): Home offers it until you set it up or choose Not now. In Settings › Pointing, choose Install to put Squint's GNOME Shell extension in place, then log out and back in once; Log out now opens GNOME's own log out dialog. Turn on accessibility there too, so Chrome and Electron apps say what's on screen.
+4. **Agents:** Claude Code answers by default. To use another agent, open it in the list and choose Make default. Each agent starts an ACP adapter, for example `npx -y @agentclientprotocol/claude-agent-acp`. Open an agent to edit its command and use a different adapter, or add your own.
 
-Then press the shortcut anywhere, drag over something and ask. To point at things on the live screen instead, turn on Squint's GNOME Shell extension (see Point at things below).
+Then press the shortcut anywhere, drag over something and ask. With pointing set up, you point at things on the live screen instead (see Point at things below).
 
 Settings is also in the chat: open the agent menu at the top of the chat and choose Settings. The tray menu has Open Squint and Settings too.
 
@@ -109,16 +110,12 @@ With Squint's GNOME Shell extension on, the shortcut doesn't freeze the screen. 
 
 Squint finds things through each app's accessibility tree (AT-SPI) and asks the extension where each window is, since on Wayland only GNOME Shell knows. The extension answers only Squint.
 
-- GTK and GNOME apps describe themselves. Chrome, and apps built on it such as VS Code, only do while accessibility is on: start them with `--force-renderer-accessibility` for now. Over an app that gives nothing, the tag says "Whole window"; drag to pick part of it.
+- GTK and GNOME apps describe themselves. Chrome, and apps built on it such as VS Code and Slack, only do while GNOME's accessibility setting is on: turn it on in Settings › Pointing, then restart apps that were already open. Over an app that gives nothing, the tag says "Whole window"; drag to pick part of it.
 - Without the extension, or on another desktop, the shortcut freezes the screen as before and you drag over anything. Version 1 of the extension, before live pointing, lets you click things on the frozen screen.
 
-From a checkout, install the extension (GNOME 46 or later) and turn it on:
+Settings › Pointing installs the extension Squint carries into `~/.local/share/gnome-shell/extensions` and turns it on. GNOME Shell on Wayland only starts a new extension when you log in, so the first time, and after an update brings a newer one, log out and back in once. When a Squint update carries a newer extension, Squint puts it in place as it starts, and Pointing says which version runs and which waits for the log out. Pointing also turns the extension off and on, turns GNOME's switch for all extensions back on when it's off, and turns accessibility on and off. It checks again every few seconds, so changes made in GNOME's Extensions app show up.
 
-```bash
-npm run extension:install
-```
-
-The first time, and after each update to the extension, log out and back in once: GNOME Shell on Wayland only loads extensions when it starts.
+From a checkout, `npm run extension:install` installs the extension from the source tree instead.
 
 To see what Squint finds at a point on the screen, build the `element_at` example. The extension only answers a program named `squint`, so run a copy with that name:
 
@@ -264,7 +261,8 @@ cd site && npm run deploy -- --profile squint
 | GNOME Shell extension | `gnome-extension/` | Draws the outline and holds the mouse while pointing, captures the picked area, tells Squint where windows are; answers only Squint |
 | Chat UI | `src/chat/` | Bubble, messages, tool chips, permission card, composer |
 | Saved chats | `src-tauri/src/chats.rs`, `src/chats/`, `src/home/` | Chat folders on disk, the open chat, saving as you go, the chat list |
-| Settings | `src/settings/` | Agents, shortcut, theme, capture permission |
+| Pointing setup | `src-tauri/src/setup.rs`, `src/settings/PointingSection.tsx` | Installs the extension Squint carries, turns it and accessibility on or off, and says when GNOME needs a log out |
+| Settings | `src/settings/` | Agents, shortcut, pointing, theme, capture permission |
 
 ## License
 

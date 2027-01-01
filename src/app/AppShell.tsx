@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { ChatSummary } from "../chats/saved";
 import type { ChatListState } from "../chats/useChatList";
 import { ChatList } from "../home/ChatList";
+import { PointingNudge } from "../home/PointingNudge";
 import { Settings, type CaptureError } from "../settings/Settings";
 import type { Screen } from "./screens";
 import { Rail, Sidebar, type OpenChat } from "./Sidebar";
@@ -137,6 +138,7 @@ function Content({
   return (
     <main className="chats">
       <h1 className="page-title">All chats</h1>
+      <PointingNudge onSetUp={() => onScreen({ name: "settings", tab: "pointing" })} />
       <ChatList load={chats} onOpen={onOpen} />
     </main>
   );

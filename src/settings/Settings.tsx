@@ -24,19 +24,15 @@ import {
 import { ChevronIcon, RefreshIcon } from "../ui/icons";
 import { readOptions } from "./agentOptions";
 import { formatCommandLine, parseCommandLine } from "./commandLine";
+import { PointingSection } from "./PointingSection";
 import {
   removeAgent,
   useSettings,
   type Settings as SettingsShape,
   type Theme,
 } from "./settings";
+import { SHORTCUTS } from "./shortcuts";
 import "./settings.css";
-
-const SHORTCUTS = [
-  { binding: "<Super><Shift>s", label: "Super + Shift + S" },
-  { binding: "<Control><Alt>s", label: "Ctrl + Alt + S" },
-  { binding: "<Control><Shift>space", label: "Ctrl + Shift + Space" },
-];
 
 const THEMES: { value: Theme; label: string }[] = [
   { value: "system", label: "System" },
@@ -46,11 +42,12 @@ const THEMES: { value: Theme; label: string }[] = [
 
 const isPreset = (id: string) => PRESET_AGENTS.some((p) => p.id === id);
 
-export type SettingsTab = "agents" | "shortcut" | "capture" | "appearance";
+export type SettingsTab = "agents" | "shortcut" | "pointing" | "capture" | "appearance";
 
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: "agents", label: "Agents" },
   { id: "shortcut", label: "Shortcut" },
+  { id: "pointing", label: "Pointing" },
   { id: "capture", label: "Screen capture" },
   { id: "appearance", label: "Appearance" },
 ];
@@ -142,6 +139,8 @@ export function Settings({ tab, onTab, captureError }: Props) {
         )}
 
         {tab === "shortcut" && <ShortcutSection />}
+
+        {tab === "pointing" && <PointingSection />}
 
         {tab === "capture" && <CaptureSection failure={captureError} />}
 
