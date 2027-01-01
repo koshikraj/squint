@@ -150,6 +150,21 @@ export const ChatsIcon = (p: IconProps) => (
   </Icon>
 );
 
+/** Leaving the desktop session: an arrow out of a door. */
+export const LogOutIcon = (p: IconProps) => (
+  <Icon {...p} strokeWidth={2}>
+    <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
+    <path d="M9 8l-4 4 4 4M5 12h10" />
+  </Icon>
+);
+
+/** A newer version, waiting. */
+export const UpdateIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
+  </Icon>
+);
+
 /** The chat bubble's resize grip: two arcs hugging its corner. */
 export const GripIcon = (p: IconProps) => (
   <Icon viewBox="0 0 22 22" strokeWidth={2.4} {...p}>
