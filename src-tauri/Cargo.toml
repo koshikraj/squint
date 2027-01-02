@@ -1,6 +1,6 @@
 [package]
 name = "squint"
-version = "0.1.0"
+version = "0.2.0"
 description = "Squint at anything on your screen and ask your local agents"
 license = "MIT"
 edition = "2024"
