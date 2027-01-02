@@ -1,6 +1,7 @@
 //! Setting up pointing on the live screen: Squint's GNOME Shell extension,
 //! which Squint carries and installs, and GNOME's accessibility setting,
-//! which makes Chrome and Electron apps say what's on screen.
+//! which some apps wait for before they say what's on screen. Chrome and
+//! apps built on it ignore it and need `--force-renderer-accessibility`.
 //!
 //! GNOME Shell only starts an extension it hasn't seen before when the
 //! person logs in, so after an install or an update the extension waits for
@@ -47,7 +48,7 @@ const STATE_OUT_OF_DATE: f64 = 4.0;
 pub struct PointingSetup {
     desktop: Desktop,
     extension: Extension,
-    /// GNOME's accessibility setting, which Chrome and Electron apps follow.
+    /// GNOME's accessibility setting, which some apps wait for.
     accessibility: bool,
 }
 

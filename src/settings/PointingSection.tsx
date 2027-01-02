@@ -96,10 +96,10 @@ export function PointingSection() {
   const extensionSettled = ["on", "loginNeeded", "updateWaiting"].includes(ext.state);
   const a11yStep: Step = setup.accessibility
     ? {
-        title: "Accessibility for Chrome and Electron apps",
+        title: "GNOME's accessibility setting",
         detail: a11yJustOn
-          ? "On. Restart Chrome or VS Code if they were already open."
-          : "On. Chrome, VS Code and Slack say what's on screen.",
+          ? "On. Restart apps that were already open."
+          : "On. Apps that follow it say what's on screen.",
         status: "On",
         tone: "on",
         action: {
@@ -112,9 +112,8 @@ export function PointingSection() {
         },
       }
     : {
-        title: "Accessibility for Chrome and Electron apps",
-        detail:
-          "Chrome, VS Code, Slack and other Electron apps only say what's on screen while it's on. GTK apps and Firefox already do.",
+        title: "GNOME's accessibility setting",
+        detail: "Some apps only say what's on screen while it's on. GTK and GNOME apps already do.",
         status: "Off",
         tone: "off",
         action: {
@@ -189,6 +188,12 @@ export function PointingSection() {
         />
         <SetupRow number={2} step={a11yStep} busy={busy} onRun={run} />
       </ol>
+
+      <p className="settings-note setup-chrome">
+        Chrome, Edge and apps built on Chrome, such as VS Code and Slack, only say what's on screen when they
+        start with <code>--force-renderer-accessibility</code>. Without it, the tag over them says Whole window
+        and you drag to pick.
+      </p>
 
       <SetupFoot setup={setup} />
     </>
